@@ -1,0 +1,35 @@
+name: Shift
+options: {bundleIdPrefix: com.rabbitjunk25, deploymentTarget: {iOS: "16.0"}}
+targets:
+  Shift:
+    type: application
+    platform: iOS
+    sources:
+      - App/Shift.swift
+      - Assets.xcassets
+      - {path: App/Web, type: folder, buildPhase: resources}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rabbitjunk25.shift
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Shift
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {UIColorName: Black}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        NSLocationWhenInUseUsageDescription: Used to show the weather where you are.
+        NSPhotoLibraryAddUsageDescription: Used if you choose to save a shared roster to Photos.

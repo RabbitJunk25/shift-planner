@@ -1,0 +1,36 @@
+name: Build the iPhone app
+on:
+  push: {branches: [ios-app]}
+permissions: {contents: write}
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p out
+          brew install xcodegen >/dev/null
+          xcodebuild -version | tee out/log.txt
+          xcodegen generate
+          set -o pipefail
+          xcodebuild -project Shift.xcodeproj -scheme Shift -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd build 2>&1 | tee build.txt | grep -E "error|warning: |BUILD" | tee -a out/log.txt
+          mkdir -p ipa/Payload && cp -R dd/Build/Products/Release-iphoneos/Shift.app ipa/Payload/
+          (cd ipa && zip -qry ../out/Shift.ipa Payload)
+          plutil -p ipa/Payload/Shift.app/Info.plist | tee -a out/log.txt
+          lipo -info ipa/Payload/Shift.app/Shift | tee -a out/log.txt
+      - name: Try it in a simulator
+        if: always()
+        continue-on-error: true
+        run: |
+          xcodebuild -project Shift.xcodeproj -scheme Shift -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ds build 2>&1 | grep -E "error|BUILD" | tee -a out/log.txt
+          bash check.sh ds/Build/Products/Release-iphonesimulator/Shift.app 2>&1 | tee -a out/log.txt
+          for f in out/*.png; do sips -Z 1400 "$f" >/dev/null; done
+      - name: Keep the result
+        if: always()
+        run: |
+          grep -E "error" build.txt >> out/log.txt || true
+          cd out && git init -q -b ios-build && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-build
