@@ -1031,7 +1031,7 @@ const openPop=k=>{ // k: a date to start with, if any
   from=k||'';to='';pick=k?new Date(dateOf(k).getFullYear(),dateOf(k).getMonth(),1):view==='cal'?new Date(y,m,1):new Date(home().getFullYear(),home().getMonth(),1);
   noteTyped=false;$('note').hidden=!noted(leave);$('note').placeholder='Add a note';$('note').setAttribute('aria-label','Note for '+leave.toLowerCase());
   card.classList.toggle('hasnote',noted(leave));endNote();
-  holdTrack(0);setSpan('one');card.setAttribute('aria-label',fullLeave(leave));
+  holdTrack(0);setSpan(leave==='Annual'?'more':'one');card.setAttribute('aria-label',fullLeave(leave));
   $('pnote').textContent=(slow&&!col)||(col&&Object.keys(pending).some(k=>(tries[k]||0)>=4))?'Your days are saved on this device only for now.':'';
   pop.classList.add('open');outside(true);card.focus({preventScroll:true});
 };
