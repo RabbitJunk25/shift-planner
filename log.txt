@@ -1,0 +1,72 @@
+Xcode 26.6
+Build version 17F113
+2026-12-31 23:15:45.240 appintentsmetadataprocessor[2259:10030] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+** BUILD SUCCEEDED **
+{
+  "BuildMachineOSBuild" => "25G342"
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Shift"
+  "CFBundleExecutable" => "Shift"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+        1 => "AppIcon76x76"
+      ]
+    }
+  }
+  "CFBundleIdentifier" => "com.rabbitjunk25.shift"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "Shift"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "1.1"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneOS"
+  ]
+  "CFBundleVersion" => "2"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23F81a"
+  "DTPlatformName" => "iphoneos"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23F81a"
+  "DTSDKName" => "iphoneos26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "ITSAppUsesNonExemptEncryption" => false
+  "LSRequiresIPhoneOS" => true
+  "MinimumOSVersion" => "16.0"
+  "NSLocationWhenInUseUsageDescription" => "Used to show the weather where you are."
+  "NSPhotoLibraryAddUsageDescription" => "Used if you choose to save a shared roster to Photos."
+  "UIDeviceFamily" => [
+    0 => 1
+  ]
+  "UILaunchScreen" => {
+    "UIColorName" => "Black"
+  }
+  "UIRequiredDeviceCapabilities" => [
+    0 => "arm64"
+  ]
+  "UIStatusBarStyle" => "UIStatusBarStyleLightContent"
+  "UISupportedInterfaceOrientations" => [
+    0 => "UIInterfaceOrientationPortrait"
+  ]
+  "UIUserInterfaceStyle" => "Dark"
+}
+Non-fat file: ipa/Payload/Shift.app/Shift is architecture: arm64
+** BUILD SUCCEEDED **
+    iPhone 17 Pro Max (5BE88E82-DDE6-4997-8300-42700B0FD914) (Shutdown) 
+== warm: started
+== month: [440,894,956,0,0.015625,"max(16px,34px)",true,true,"{\"owner\":\"\",\"taken\":{\"2026-11-30\":\"Sick\"},\"pending\":{},\"notes\":{}}","3"]
+== reopened: ["{\"owner\":\"\",\"taken\":{\"2026-11-30\":\"Sick\"},\"pending\":{},\"notes\":{}}","SHIFT 3"]
+== year: ok
+== backup: tapped
+== weather: ["My location","\nTomorrow\nThunderstorms\n33 kn\n100%\n26°\n21°\n\nSaturday\nDrizzle\n20 kn\n41%\n25°\n21°\n\n",""]
+== sharing: Preparing your file…
