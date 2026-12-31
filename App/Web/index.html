@@ -177,12 +177,14 @@ main{flex:1;position:relative;overflow:hidden}
   -webkit-backdrop-filter:blur(14px) saturate(190%);backdrop-filter:blur(14px) saturate(190%);
   box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35),inset 0 0 12px rgba(255,255,255,.03),inset 0 -8px 14px -8px rgba(255,255,255,.07)}
 /* bright rim, strongest where light catches the top left and bottom right */
-.glass.base{position:absolute;inset:-5px 0;border-radius:34px} /* wraps the mini dock with an even 5px */
+.glass.base{position:absolute;inset:-5px 0;border-radius:34px;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:0 10px 30px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.3)} /* Duo Leveling's glass: light blur, clear black tint */
+.base+.main .pill,.mini .pill{background:rgba(0,0,0,.7);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+ /* wraps the mini dock with an even 5px */
 .glass.main{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .glass.main::before{display:none}
 .mini{position:relative;flex:0 0 calc((100% + 2px)*.4);height:58px;padding:4px;isolation:isolate;pointer-events:auto}
 /* Menus open by sliding a ready-made glass panel up behind the buttons. Nothing changes size, so each frame is only a transform. */
-.glass.cap{position:absolute;z-index:-3;inset:0;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;transition:opacity .12s .22s}
+.glass.cap{position:absolute;z-index:-3;inset:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;transition:opacity .12s .22s}
 .open .cap{opacity:0;transition-delay:0s}
 .clip{position:absolute;z-index:-2;left:0;right:0;bottom:0;height:346px;border-radius:0 0 29px 29px;overflow:hidden;pointer-events:none;visibility:hidden;transition:visibility 0s .34s}
 .open .clip{visibility:visible;transition-delay:0s}
@@ -225,7 +227,7 @@ main{flex:1;position:relative;overflow:hidden}
 #dock button[aria-current]{color:var(--tab)}
 #dock button:focus-visible{outline-color:var(--tab)}
 #dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media (prefers-reduced-transparency:reduce){.glass{background:#0d0d0d;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){.glass,.glass.base{background:#0d0d0d;-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 <nav id="dock" aria-label="Pages"><div class="glass base"></div><div class="glass main"><span class="pill" id="pill"></span>
 <button type="button" data-v="cal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Month</button>
