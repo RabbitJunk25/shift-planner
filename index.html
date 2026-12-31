@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SHIFT ROSTER</title>
+<meta name="description" content="A shift roster calendar for shifts 1 to 4, with leave, overtime, public holidays and weather.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0070f3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Shift">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Unbounded:wght@600&display=swap">
+<style>
+:root{--bg:#000;--card:#111113;--tab:#4dabff;--gap:max(16px,env(safe-area-inset-bottom,0px));--ink:#f5f5f7;--dim:#a0a0a6;--line:#26262a;--day:#00c3ff;--dayink:#00131f;--night:#12379c;--off:#29292d;--brand:#0070f3;--on:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 16px/1.4 Figtree,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px 20px;background:var(--brand);color:var(--on)}
+h1{margin:0;font:600 34px/1.05 Unbounded,Figtree,system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+#menu{width:48px;height:48px;padding:0;border:0;border-radius:12px;background:none;color:inherit;cursor:pointer;display:grid;place-content:center;gap:5px;-webkit-tap-highlight-color:transparent}
+#menu i{display:block;width:24px;height:3px;border-radius:2px;background:currentColor;transition:transform .3s,opacity .2s}
+#menu[aria-expanded=true] i:nth-child(1){transform:translateY(8px) rotate(45deg)}
+#menu[aria-expanded=true] i:nth-child(2){opacity:0}
+#menu[aria-expanded=true] i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+:focus-visible{outline:3px solid var(--on);outline-offset:-3px}
+main{flex:1;position:relative;overflow:hidden}
+</style>
+<header><h1 id="title" aria-live="polite">SHIFT</h1>
+<button id="menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="page"><i></i><i></i><i></i></button></header>
+<main>
+<style>
+.pager{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.pager:active{cursor:grabbing}
+.pager:focus-visible{outline-color:var(--tab)}
+.track{position:absolute;inset:0;will-change:transform}
+.sheet.month{will-change:transform;contain:layout paint style}
+.sheet{position:absolute;inset:12px 12px calc(var(--gap) + 97px);background:var(--card);border-radius:24px;display:flex;flex-direction:column;max-width:1100px;margin:auto;padding:16px 10px 10px}
+.sheet h2{margin:0 0 12px;padding-left:10px;font-size:clamp(32px,9vw,44px);line-height:1.05;font-weight:500;letter-spacing:-.02em}
+.days div{cursor:pointer;-webkit-tap-highlight-color:transparent}.days div:active time{opacity:.55}
+.month h2{font-size:clamp(28.8px,8.1vw,39.6px);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mshare{position:absolute;top:11px;right:calc(10px + (100% - 20px)/14 - 22px);width:44px;height:44px;padding:0;border:0;background:none;color:#38383e;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent} /* centred over Sunday; meant to be barely there */
+.mshare svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mshare:active{color:var(--dim)}.mshare:focus-visible{outline-color:var(--tab)}
+.sheet h2 span{font-weight:400;color:var(--dim)}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week{padding-bottom:6px;font-weight:400;text-align:center;font-size:13px;color:var(--dim)}
+.days{flex:1;grid-template-rows:repeat(6,minmax(0,1fr))}
+.days div{border-top:2px solid #000;padding-top:5px;text-align:center}
+.days div:nth-child(-n+7){border-top:1px solid var(--line)} /* under the weekday names; black lines between weeks */
+.days time{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:400;font-size:17px}
+.days .out{color:var(--dim)}
+.days .today{width:min(100% - 5px,46px);height:28px;margin:2px 0;border-radius:6px;font-weight:600;background:#fff;color:var(--card)}
+.days small{display:block;width:min(100% - 5px,46px);margin:2px auto 0;border-radius:6px;font-size:12px;line-height:20px;font-weight:600}
+.days .D small{background:var(--day);color:var(--dayink)}
+.days .N small{background:var(--night);color:#fff}
+.days .S:not(.lv) small,.days .R:not(.lv) small{color:var(--off);font-weight:500} /* meant to be barely there */
+.days .S:not(.lv) small{font-size:11px;letter-spacing:-.01em}
+.lv0{--lv:#ff6464}.lv1{--lv:#c08bff}.lv2{--lv:#ffa63d}.lv3{--lv:#3ddc84}.lv4{--lv:#c3c7d1}.lv5{--lv:#12b0a4} /* sick, family, occasional, annual, overtime, other */
+.days .lv small{background:var(--lv);color:#111113}
+.days .faded small{opacity:.4}
+.days .faded.S:not(.lv) small,.days .faded.R:not(.lv) small{opacity:.75}
+/* consecutive annual leave: one bar over the whole run. The first cell of each stretch draws it; the others only keep their place */
+.days{--in:max(2.5px,(100% - 46px)/2)}
+.days .lv .bar{position:relative;box-sizing:border-box;width:calc(var(--n)*100% - var(--a) - var(--b));margin-left:var(--a);margin-right:0;border-radius:var(--rad);pointer-events:none;white-space:nowrap}
+.days .lv .bar.long{padding-left:8px;text-align:left}
+.days .lv .held{background:none;color:transparent}
+.days .hol{display:block;width:5px;height:5px;margin:4px auto 0;border-radius:50%;background:#fff} /* public holiday */
+.days .out~.hol{opacity:.4}
+.days,.days div{min-height:0}
+@media (max-width:360px){.days{--in:1.5px}.days small{width:calc(100% - 3px);font-size:11px}.days .S:not(.lv) small{font-size:10.5px}}
+@media (max-height:640px){
+.sheet.month{padding-top:10px}.month h2{margin-bottom:6px;font-size:25.2px}.mshare{top:1px}.mshare svg{width:20px;height:20px}.month .week{padding-bottom:3px}
+.days div{padding-top:2px}.days time{width:25px;height:25px;font-size:15px}
+.days small{margin-top:0;font-size:11px;line-height:15px}
+.days .hol{width:4px;height:4px;margin-top:2px}
+.days .today{height:23px;margin:1px 0}
+}
+@media (max-width:345px){.days .S:not(.lv) small{font-size:9px}}
+.sheet.whole{max-width:640px;bottom:0;padding:4px 0 0;background:none;border-radius:0}
+.yearbar{flex:none;display:flex;align-items:center;justify-content:center;padding-bottom:10px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.yearbar:active{cursor:grabbing}
+.yearbar h2{margin:0;padding:3px 0;cursor:pointer;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+.yearbar button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.yearbar button:active{color:var(--tab)}
+.yearbar button:focus-visible{outline-color:var(--tab)}
+.yearbar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#months{touch-action:pan-y;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(var(--gap) + 97px);scroll-padding-bottom:calc(var(--gap) + 97px);scrollbar-width:none}
+#months::-webkit-scrollbar{display:none}
+#months{position:relative;overflow-x:hidden}
+/* cards fade out as they scroll up under the year; its opacity follows the scroll, so it is gone at the top */
+#fade{flex:none;position:relative;z-index:1;height:0;opacity:0;pointer-events:none}
+#fade::before{content:'';position:absolute;top:-1px;left:-12px;right:-12px;height:20px;background:linear-gradient(#000 5%,rgba(0,0,0,.55) 45%,transparent)}
+#months.sliding{margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:0} /* cards travel to the screen edges */
+.sliding .year,.yearbar h2{will-change:transform}
+.year.side{position:absolute;top:0;left:12px;right:12px}
+.yearbar{position:relative}.yearbar .ghost{position:absolute}
+.year{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.year button{border:0;margin:0;padding:14px 10px 9px;border-radius:18px;background:var(--card);color:inherit;font:400 clamp(9px,2.5vw,11.5px)/1 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.year button:focus-visible{outline-color:var(--tab)}
+.year b{padding-left:3px;font-size:1.4em;font-weight:500}
+.year .now b{color:var(--tab)}
+.mini-days{width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,2.25em);place-items:center}
+.mini-days i{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;padding-bottom:4px;font-style:normal}
+.mini-days u{text-decoration:none;font-size:.85em;color:var(--dim)}
+.mini-days .we{color:var(--dim)}
+.mini-days .today{font-weight:600;color:var(--card)}
+.mini-days .today::before{content:'';position:absolute;z-index:-1;inset:1px 1px 6px;border-radius:4px;background:#fff}
+/* a small bar under the date shows the shift */
+.mini-days .D::after,.mini-days .N::after,.mini-days .lv::after,#pdays .D::after,#pdays .N::after,#pdays .lv::after{content:'';position:absolute;left:50%;bottom:1px;width:14px;height:4px;margin-left:-7px;border-radius:1.5px;background:var(--night)}
+.mini-days .D::after,#pdays .D::after{background:var(--day)}
+.mini-days .lv::after,#pdays .lv::after{background:var(--lv)}
+#page{position:absolute;inset:0;background:var(--bg);transform:translateX(100%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s}
+#page.open{transform:none;visibility:visible;transition-delay:0s}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+<div id="cal" class="pager" tabindex="0" role="group" aria-label="Month calendar. Use the up and down arrow keys to change month."><div class="track"></div></div>
+<div id="say" aria-live="polite"></div>
+<section id="year" class="view" aria-label="Year" hidden><div class="sheet whole">
+<div class="yearbar" id="yearbar">
+<button type="button" id="prev" aria-label="Previous year"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<h2 id="yearname" aria-live="polite"></h2>
+<button type="button" id="next" aria-label="Next year"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="fade" aria-hidden="true"></div><div id="months"></div></div></section>
+<style>
+#summary .sheet{top:0;padding:0}
+/* The page never scrolls: the cards tighten up on shorter screens, and a long list of annual leave scrolls inside its own card */
+#sumbody{flex:1;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;container-type:size;padding:12px 0 calc(var(--gap) + 70px)}
+.sumcard{flex:none;box-sizing:border-box;background:var(--card);border-radius:24px;padding:18px 20px 6px}
+.sumcard h3{margin:0;font-size:17px;line-height:1.3;font-weight:500;color:#dcdce1}
+.sumcard .big{margin:4px 0 2px -3px;font-size:64px;line-height:1;font-weight:500;letter-spacing:-.03em}
+.sumcard .when{margin:0 0 12px;font-size:14px;line-height:1.4;color:var(--dim)}
+.sumcard dl{margin:0}
+.sumcard dl div{display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:44px;border-top:2px solid #000;font-size:16px}
+.sumcard dl i{flex:none;width:4px;height:20px;border-radius:2px;background:var(--c)}
+.sumcard dt{flex:1}.sumcard dd{flex:none;margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.sumpair{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.sumpair .sumcard{display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 18px 8px 16px;border-radius:20px}
+.sumpair h3{flex:1;font-size:16px}
+.sumpair .sumcard::before,.sumannual h3::before{content:'';flex:none;width:4px;height:18px;border-radius:2px;background:var(--lv)}
+.sumcard .mid{margin:0;font-size:26px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
+.sumannual{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:12px;padding:14px 20px 6px}
+.sumannual h3{flex:none;display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sumannual dl{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}.sumannual dl::-webkit-scrollbar{display:none}
+.sumannual .more{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)} /* fades out while there is more below */
+.sumannual dl div{min-height:48px;padding:4px 0}
+.sumannual dt small{display:block;margin-top:1px;font-size:13px;line-height:1.3;color:var(--dim)}
+.sumannual dt span{white-space:nowrap}
+.sumannual .none{color:var(--dim)}
+@container (max-height:530px){
+.sumcard{padding:14px 18px 6px}
+.sumcard h3{font-size:16px}
+.sumcard .big{margin:2px 0 2px -2px;font-size:46px}
+.sumcard .when{margin-bottom:8px;font-size:13px}
+.sumcard .shifts3{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;border-top:2px solid #000}
+.sumcard .shifts3 div{display:grid;grid-template-columns:4px auto;gap:0 9px;align-content:center;min-height:52px;border:0;font-size:14px}
+.sumcard .shifts3 i{grid-row:1/3;height:32px}.sumcard .shifts3 dd{grid-area:1/2;font-size:17px;line-height:20px}.sumcard .shifts3 dt{grid-area:2/2;font-size:13px;line-height:16px;color:#c9c9cf}
+.sumpair{gap:8px;margin-top:8px}.sumpair .sumcard{min-height:44px;padding:4px 14px;border-radius:16px}.sumpair h3{font-size:15px}.sumcard .mid{font-size:21px}
+.sumannual{margin-top:8px;padding:10px 18px 4px}.sumannual h3{margin-bottom:6px}
+.sumannual dl div{min-height:42px;padding:3px 0;font-size:15px}
+}
+</style>
+<section class="view" id="summary" aria-label="Summary" hidden><div class="sheet whole">
+<div id="sumbody"></div></div></section>
+<style>
+.view{position:absolute;inset:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#dock{position:absolute;left:0;right:0;bottom:var(--gap);width:min(100% - 24px,440px);height:58px;margin:auto;padding:0 5px;display:flex;gap:8px;pointer-events:none}
+.glass{position:relative;flex:3 1 0;padding:4px;border-radius:29px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));isolation:isolate;pointer-events:auto;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),transparent 45%,rgba(255,255,255,.03)),rgba(22,22,22,.6);
+  -webkit-backdrop-filter:blur(14px) saturate(190%);backdrop-filter:blur(14px) saturate(190%);
+  box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.35),inset 0 0 12px rgba(255,255,255,.03),inset 0 -8px 14px -8px rgba(255,255,255,.07)}
+/* bright rim, strongest where light catches the top left and bottom right */
+.glass.base{position:absolute;inset:-5px 0;border-radius:34px} /* wraps the mini dock with an even 5px */
+.glass.main{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.glass.main::before{display:none}
+.mini{position:relative;flex:0 0 calc((100% + 2px)*.4);height:58px;padding:4px;isolation:isolate;pointer-events:auto}
+/* Menus open by sliding a ready-made glass panel up behind the buttons. Nothing changes size, so each frame is only a transform. */
+.glass.cap{position:absolute;z-index:-3;inset:0;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;transition:opacity .12s .22s}
+.open .cap{opacity:0;transition-delay:0s}
+.clip{position:absolute;z-index:-2;left:0;right:0;bottom:0;height:346px;border-radius:0 0 29px 29px;overflow:hidden;pointer-events:none;visibility:hidden;transition:visibility 0s .34s}
+.open .clip{visibility:visible;transition-delay:0s}
+.glass.panel{position:absolute;inset:12px 0 -40px;border-radius:29px 29px 0 0;box-shadow:none;background-color:rgba(18,18,18,.74);pointer-events:none;transform:translate3d(0,276px,0);will-change:transform;transition:transform .34s cubic-bezier(.45,0,.15,1)}
+.open .panel{transform:translate3d(0,92px,0);transition:transform .42s cubic-bezier(.25,1.15,.4,1)}
+.open.leaves .panel{transform:none}
+/* The outline is two pieces: a sliding top and sides (.rim), and a fixed bottom curve. Both are the same even tone where they meet, so it reads as one line. */
+.clip.rim{bottom:29px;height:317px;border-radius:0}
+.clip:not(.rim) .panel::before{display:none}
+.rim .panel{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.rim .panel::before{background:linear-gradient(165deg,rgba(255,255,255,.72),rgba(255,255,255,.26) 34%,rgba(255,255,255,.26))}
+.clip:not(.rim)::after{content:'';box-sizing:border-box;position:absolute;left:0;right:0;bottom:0;height:29px;border:1.2px solid rgba(255,255,255,.26);border-top:0;border-radius:0 0 29px 29px}
+/* while a menu is open, the dock's own outline doesn't show through it */
+.glass.base::before{--x:calc(60% - 1.8px);--r:calc(100% - 5px);clip-path:polygon(0 0,var(--x) 0,var(--x) 0,var(--r) 0,var(--r) 0,100% 0,100% 100%,0 100%);transition:clip-path 0s .26s}
+.up .base::before{clip-path:polygon(0 0,var(--x) 0,var(--x) 50%,var(--r) 50%,var(--r) 0,100% 0,100% 100%,0 100%);transition-delay:.04s}
+/* Items ride up with the glass from behind the dock's buttons, fading in from the top one down */
+.items{position:absolute;left:0;right:0;bottom:58px;height:288px;overflow:hidden;pointer-events:none}
+.menu{position:absolute;left:4px;right:4px;bottom:2px;display:flex;flex-direction:column;gap:4px;visibility:hidden;transform:translate3d(0,276px,0);will-change:transform;transition:transform .34s cubic-bezier(.45,0,.15,1),visibility 0s .34s}
+#shifts{transform:translate3d(0,184px,0)}
+#shifts.on,.menu.on{visibility:visible;pointer-events:auto;transform:none;transition:transform .42s cubic-bezier(.25,1.15,.4,1)}
+#dock .menu button{opacity:0;transition:opacity .16s,transform .2s}
+#dock .menu.on button{opacity:1;transition:opacity .3s calc(40ms + var(--i)*35ms) ease-out,transform .2s}
+.pair{flex:none;height:50px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#dock .menu button{width:100%;height:42px;border-radius:21px;font-size:16px;font-weight:500}
+#dock .menu button[aria-pressed=true]{position:relative;isolation:isolate;color:var(--on);font-weight:600}
+#dock #leaves button{flex-direction:row;justify-content:flex-start;gap:10px;padding-left:23px}
+#leaves i{flex:none;width:4px;height:20px;border-radius:2px;background:var(--lv)}
+/* selected item: a plain blue capsule, narrower than its tap area */
+#dock .menu button[aria-pressed=true]::before{content:'';position:absolute;z-index:-1;inset:1px 11px;border-radius:20px;pointer-events:none;background:var(--brand)}
+@media (max-width:350px){#dock #leaves button{gap:7px;padding-left:15px;font-size:14px}#dock #leaves button[aria-pressed=true]::before{inset:1px 3px}}
+#dock #leavebtn[aria-expanded=true]{color:var(--tab)}
+#dock #shiftbtn[aria-expanded=true]{color:var(--tab)}
+.glass::before,.pill::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 32%,rgba(255,255,255,.06) 62%,rgba(255,255,255,.5));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.pill{position:absolute;z-index:-1;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);border-radius:25px;background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.08));box-shadow:0 3px 10px rgba(0,0,0,.25),inset 0 1px 6px rgba(255,255,255,.14);transition:transform .45s cubic-bezier(.3,1.35,.5,1),opacity .2s}
+.mini .pill{width:calc((100% - 8px)/2);top:auto;height:50px}
+.pill.off{opacity:0}.mini .pill.off{transform:scale(.6)}
+.pill::before{opacity:.6}
+#dock button{border:0;padding:0;border-radius:25px;background:none;color:#f5f5f7;font:700 12px/1 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+#dock button:active{transform:scale(.93)}
+#dock button[aria-current]{color:var(--tab)}
+#dock button:focus-visible{outline-color:var(--tab)}
+#dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-transparency:reduce){.glass{background:#0d0d0d;-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+<nav id="dock" aria-label="Pages"><div class="glass base"></div><div class="glass main"><span class="pill" id="pill"></span>
+<button type="button" data-v="cal" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Month</button>
+<button type="button" data-v="year"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>Year</button>
+<button type="button" data-v="summary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>Summary</button>
+</div><div class="mini"><span class="glass cap"></span><span class="clip"><span class="glass panel"></span></span><span class="clip rim"><span class="glass panel"></span></span><span class="pill off" id="pill2"></span>
+<div class="items"><div id="shifts" class="menu" role="group" aria-label="Shifts"></div>
+<div id="leaves" class="menu" role="group" aria-label="Types of day"></div></div>
+<div class="pair"><button type="button" id="leavebtn" aria-expanded="false" aria-controls="leaves"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12.5" rx="3"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5M8 7.5V20M16 7.5V20"/></svg>Days</button>
+<button type="button" id="shiftbtn" aria-expanded="false" aria-controls="shifts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>Shift</button></div></div>
+</nav>
+<style>
+#page{overflow-y:auto;overscroll-behavior:contain;padding:20px 12px 24px}
+#weather{max-width:560px;margin:auto}
+#weather h2{margin:0;padding-left:10px;font-size:clamp(28.8px,8.1vw,39.6px);line-height:1.05;font-weight:500;letter-spacing:-.02em}
+#wplace{font-size:15px;color:var(--dim)}
+.wat{display:flex;align-items:center;gap:4px;min-height:32px;margin:2px 0 8px;padding-left:10px}
+#wchange{height:32px;padding:0 8px;border:0;background:none;color:var(--tab);font:500 15px/1 Figtree,system-ui,sans-serif;cursor:pointer}
+#wpick{display:grid;gap:8px;margin-bottom:14px}#wpick[hidden]{display:none}
+#wform{display:flex;gap:8px}
+#wq{flex:1;height:48px;padding:0 16px;border:0;border-radius:16px;background:var(--card);color:#fff;font:400 16px/1 Figtree,system-ui,sans-serif;-webkit-appearance:none;appearance:none}
+#wq::placeholder{color:var(--dim)}
+#wform button,#backup button{height:48px;padding:0 20px;border:0;border-radius:16px;background:var(--brand);color:#fff;font:600 16px/1 Figtree,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+#wgps,#wfound button{width:100%;min-height:48px;padding:8px 16px;border:0;border-radius:16px;background:var(--card);color:var(--ink);font:500 16px/1.3 Figtree,system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation}
+#wfound{display:grid;gap:8px}#wfound small{display:block;font-size:13px;color:var(--dim)}
+#backup{max-width:560px;margin:32px auto 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+#backup h2{margin:0;padding-left:10px;font-size:22px;font-weight:500;letter-spacing:-.01em}
+#backup p{margin:6px 0 12px;padding:0 10px;font-size:14px;line-height:1.45;color:var(--dim)}
+#backup div{display:grid;grid-template-columns:1fr 1fr;gap:8px}#backup #bload{background:var(--card)}
+#wdays{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+#wdays li{border-radius:18px;background:var(--card);overflow:hidden}
+.wrow{display:grid;grid-template-columns:38px minmax(0,1fr) auto 62px;align-items:center;gap:12px;width:100%;min-height:80px;padding:12px 16px 12px 14px;border:0;border-radius:18px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.wrow:focus-visible{outline:2px solid var(--tab);outline-offset:-3px}
+.wfold{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s cubic-bezier(.22,.8,.24,1),visibility 0s .3s}
+.wopen .wfold{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.wfold>div{min-height:0;overflow:hidden;opacity:0;transition:opacity .2s}.wopen .wfold>div{opacity:1;transition-delay:.08s}
+.wgraph{padding:4px 14px 14px;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none}
+.whead{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:14px;line-height:20px;color:#dcdce1}
+.whead::before{content:'';width:14px;height:3px;border-radius:2px;background:var(--c)}
+.whead em{margin-left:auto;font-style:normal;color:#fff;font-variant-numeric:tabular-nums}
+#wdays .wgraph svg{width:100%;overflow:visible;touch-action:pan-y pinch-zoom}
+.wgraph text{fill:var(--dim);stroke:none;font:400 11px/1 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wgraph .grid{stroke:#26262a;stroke-width:1}.wgraph .line{stroke:var(--c);stroke-width:2}.wgraph .hair{stroke:#6a6a72;stroke-width:1}
+.wgraph .dot{fill:var(--c);stroke:var(--card);stroke-width:2}
+.wgraph .bar{fill:var(--c);stroke:none;transition:opacity .12s}.reading .bar:not(.on){opacity:.4}
+.wsrc{margin:8px 0 0;font-size:12px;line-height:1.35;color:var(--dim)}
+#wdays svg{display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wsky{width:38px;height:38px}
+.wsun{color:#ffd24a}.wcloud{color:#c9ccd6}.wwet{color:var(--tab)}
+#wdays b{display:block;font-size:17px;font-weight:600;line-height:1.25}
+#wdays span{font-size:14px;line-height:1.3;color:var(--dim)}
+.wmore{display:grid;gap:5px}
+#wdays .wmore span{display:flex;align-items:center;gap:6px;color:#dcdce1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wmore svg{width:16px;height:16px;color:var(--dim)}
+.wtemp{text-align:right;font-variant-numeric:tabular-nums}
+#wdays .wtemp b{font-size:26px;font-weight:500;line-height:1.1}
+#wdays .wtemp span{font-size:16px}
+#wnote:empty{display:none}
+#wnote{margin:14px 10px 0;font-size:14px;line-height:1.45;color:var(--dim)}
+@media (max-width:350px){.wrow{grid-template-columns:30px minmax(0,1fr) auto 50px;gap:9px;padding-inline:10px 12px}.wsky{width:30px;height:30px}}
+</style>
+<section id="page" aria-label="Menu page">
+<div id="weather"><h2>Weather</h2><p class="wat"><span id="wplace"></span><button type="button" id="wchange" hidden>Change</button></p>
+<div id="wpick" hidden><form id="wform"><input id="wq" type="search" placeholder="Search for your town" aria-label="Search for your town" autocomplete="off" enterkeyhint="search"><button>Search</button></form>
+<button type="button" id="wgps">Use my location</button><div id="wfound"></div></div><ul id="wdays"></ul><p id="wnote" role="status"></p></div>
+<div id="backup"><h2>Your days</h2><p>Your leave, overtime and notes are saved on this device only. Make a backup now and then, or to move them to another device.</p>
+<div><button type="button" id="bsave">Back up</button><button type="button" id="bload">Restore</button></div><input type="file" id="bfile" accept=".json,application/json" hidden><p id="bnote" role="status"></p></div>
+</section>
+</main>
+<style>
+.popcard{display:flex;flex-direction:column}
+#span{flex:none}
+#one{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:12px}
+.pickbar{flex:none;display:flex;align-items:center;justify-content:space-between}
+.pickbar h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.01em}
+.pickbar button{width:44px;height:44px;padding:0;border:0;background:none;color:#f5f5f7;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.pickbar button:active{color:var(--tab)}
+.pickbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#one .week{flex:none;padding:2px 0 4px}
+#swipe{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:pan-y pinch-zoom}
+#pdays{flex:1;min-height:0;max-height:300px;position:relative;overflow:hidden;overflow:clip visible;margin:0 calc(var(--pp)*-1);touch-action:pan-y pinch-zoom}
+#ptrack{position:absolute;inset:0;will-change:transform}
+.pg{position:absolute;inset:0 var(--pp);transform:translateX(calc(var(--at)*(100% + var(--pp)*2)));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:2px 0}
+#pdays button{position:relative;isolation:isolate;border:0;padding:0 0 5px;border-radius:11px;background:none;color:#f5f5f7;font:500 16px/1 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#pdays .today{color:var(--card);font-weight:600}
+#pdays .today::before{content:'';position:absolute;z-index:-1;inset:3px 6px 9px;border-radius:6px;background:#fff}
+#pdays button::after{bottom:4px!important}
+#pdays .in{background:rgba(0,112,243,.38);border-radius:0}
+#pdays .in:nth-child(1),#pdays .rowstart{border-radius:11px 0 0 11px}#pdays .rowend{border-radius:0 11px 11px 0}#pdays .rowstart.rowend{border-radius:11px}
+#pdays .end{border-radius:11px;background:var(--brand);color:#fff;font-weight:700}
+#pdays .end::before{display:none}
+#hint{flex:none;margin:10px 0 0;text-align:center;font-size:15px;line-height:20px;color:#e4e4e8}#hint:empty{display:none}
+.act{flex:none;display:flex;gap:8px;padding-top:12px}
+.act button{position:relative;isolation:isolate;flex:1;height:46px;border:0;border-radius:23px;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.11));box-shadow:0 3px 10px rgba(0,0,0,.25),inset 0 1px 6px rgba(255,255,255,.14);color:#fff;font:700 16px/1 Figtree,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .2s,opacity .2s}
+.act button:active{transform:scale(.97)}
+.act #shut{flex:0 0 46px;padding:0;display:grid;place-items:center}
+#sharecard{height:auto;width:min(100% - 24px,380px)}
+#sharemonths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:8px}
+#sharemonths button{position:relative;isolation:isolate;height:52px;padding:0;border:0;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 6px rgba(255,255,255,.12);color:#f5f5f7;font:500 15px/1 Figtree,system-ui,sans-serif;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+#sharemonths button:active{transform:scale(.96)}
+#sharemonths button{transition:transform .2s,background-color .15s}
+#sharemonths button[aria-pressed=true]{background:var(--brand);box-shadow:none;color:#fff;font-weight:700}
+#sharecard #shareyear{width:auto;min-width:96px;padding:0 16px;color:inherit;font:inherit;letter-spacing:inherit}
+#sharenote{margin:14px 0 0;text-align:center;font-size:14px;line-height:20px;min-height:20px;color:#c9c9cf}
+.act #sharego{flex:0 0 58%;margin:auto}
+#shut svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.act button:disabled{opacity:.4;cursor:default}
+#drop{font-weight:500}
+.pop button:focus-visible{outline-color:var(--tab)}
+/* note for overtime and other: one line that opens up, over the calendar, while it is typed in */
+#note{flex:none;box-sizing:border-box;width:100%;height:44px;margin:10px 0 0;padding:11px 14px;border:0;border-radius:16px;resize:none;overflow:hidden;background:rgba(255,255,255,.1);color:#fff;font:400 16px/22px Figtree,system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+#note::placeholder{color:#a0a0a6;opacity:1}
+#note:focus{outline:2px solid var(--brand);outline-offset:-1px}
+#popcard.hasnote{height:min(100% - 130px,600px)}
+#popcard.noting{align-self:start;height:auto;margin-top:76px}
+.noting #span,.noting #swipe{display:none}.noting #one{padding-top:0}
+.noting #note{height:132px;overflow-y:auto}
+.noting #hint{margin-top:2px}#popcard:not(.noting) #hint.solo{display:none}
+#daynote{max-height:88px;margin:-4px 0 14px;padding:10px 14px;overflow-y:auto;border-radius:14px;background:rgba(255,255,255,.08);color:#f0f0f3;font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+@media (max-height:640px){#daynote{max-height:60px;margin-bottom:10px}}
+#pnote{flex:none;margin:8px 0 0;text-align:center;font-size:13px;line-height:1.3;color:#c9c9cf}#pnote:empty{display:none}
+.pop{position:fixed;inset:0;z-index:10;display:grid;place-items:center;visibility:hidden;transition:visibility 0s .24s}
+.pop.open{visibility:visible;transition-delay:0s}
+.scrim{position:absolute;inset:0} /* invisible: catches taps outside the popup */
+.popcard{position:relative;width:min(100% - 24px,420px);height:min(100% - 176px,560px);--pp:16px;padding:var(--pp);border-radius:32px;isolation:isolate;outline:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 40%,rgba(255,255,255,.05)),rgba(24,24,27,.65);
+  -webkit-backdrop-filter:blur(12.8px) saturate(180%);backdrop-filter:blur(12.8px) saturate(180%);
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 0 18px rgba(255,255,255,.05),inset 0 -10px 18px -10px rgba(255,255,255,.12);
+  opacity:0;transform:translate3d(0,14px,0) scale(.94);transition:opacity .2s,transform .24s cubic-bezier(.4,0,.6,1)}
+.open>.popcard{opacity:1;transform:none;transition:opacity .22s,transform .42s cubic-bezier(.25,1.25,.4,1)}
+/* both popups close with a plain fade: they stay in place until gone */
+.pop:not(.open){pointer-events:none;transition-delay:.15s}
+.pop:not(.open)>.popcard{transition:opacity .15s ease-out,transform 0s .15s}
+#span{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:8px}
+#span button{position:relative;isolation:isolate;height:36px;padding:0;border:0;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 6px rgba(255,255,255,.12);color:#f5f5f7;font:600 15px/1 Figtree,system-ui,sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+#span button::after{content:'';position:absolute;inset:-4px 0} /* keeps a 44px tap area */
+#span button:active{transform:scale(.96)}
+#span button[aria-pressed=true]{background:var(--brand);box-shadow:none;color:#fff;font-weight:700}
+#span button[aria-pressed=true]::before,#daytypes button[aria-pressed=true]::before{display:none}
+#span button:focus-visible{outline-color:var(--tab)}
+.popcard::before,#span button::before,.act button::before,#daytypes button::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(255,255,255,.14) 32%,rgba(255,255,255,.07) 62%,rgba(255,255,255,.45));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@media (max-width:350px){.popcard{--pp:12px}#span button{font-size:14px}}
+@media (prefers-reduced-transparency:reduce){.popcard{background:#1b1b1e;-webkit-backdrop-filter:none;backdrop-filter:none}}
+#daycard{height:auto;width:min(100% - 48px,340px);display:block;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01) 40%,rgba(255,255,255,.03)),rgba(5,5,7,.8);-webkit-backdrop-filter:blur(10.2px) saturate(180%);backdrop-filter:blur(10.2px) saturate(180%)}
+#dayhol{margin:-10px 0 14px;text-align:center;font-size:14px;line-height:1.3;color:#b4b4bb}
+#dayname{margin:2px 0 14px;text-align:center;font-size:20px;line-height:1.2;font-weight:500;letter-spacing:-.01em}
+#daytypes{display:grid;gap:8px}
+#daytypes button{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;height:46px;padding:0 18px;border:0;border-radius:23px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 6px rgba(255,255,255,.1);color:#f5f5f7;font:500 16px/1 Figtree,system-ui,sans-serif;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+#daytypes button:active{transform:scale(.97)}
+#daytypes button[aria-pressed=true]{background:var(--brand);box-shadow:none;font-weight:700}
+#daytypes i{flex:none;width:4px;height:20px;border-radius:2px;background:var(--lv)}
+@media (max-height:640px){#daytypes button{height:42px}}
+@media (prefers-reduced-transparency:reduce){#daycard{background:#0b0b0d;-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+<div id="pop" class="pop"><div id="scrim" class="scrim"></div>
+<div id="popcard" class="popcard" role="dialog" aria-modal="true" tabindex="-1">
+<div id="span" role="group" aria-label="Number of days"><button type="button" data-s="one" aria-pressed="false">One day</button><button type="button" data-s="more" aria-pressed="false">More than one day</button></div>
+<div id="one">
+<div id="swipe"><div class="pickbar"><button type="button" id="pprev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="pmonth" aria-live="polite"></h2><button type="button" id="pnext" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="week" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+<div id="pdays" role="group" aria-label="Choose a date"><div id="ptrack"><div class="pg"></div><div class="pg"></div><div class="pg"></div></div></div></div>
+<p id="hint" role="status"></p>
+<textarea id="note" rows="1" maxlength="300" hidden></textarea>
+<div class="act"><button type="button" id="drop" hidden>Remove</button><button type="button" id="apply" disabled>Apply</button><button type="button" id="shut" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p id="pnote" role="status"></p>
+</div>
+</div></div>
+<div id="sharepop" class="pop"><div id="sharescrim" class="scrim"></div>
+<div id="sharecard" class="popcard" role="dialog" aria-modal="true" aria-label="Share your roster" tabindex="-1">
+<div class="pickbar"><button type="button" id="sprev" aria-label="Previous year"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2><button type="button" id="shareyear" aria-live="polite"></button></h2><button type="button" id="snext" aria-label="Next year"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div id="sharemonths" role="group" aria-label="Months to share"></div>
+<p id="sharenote" role="status"></p>
+<div class="act"><button type="button" id="sharego" disabled>Share</button></div>
+</div></div>
+<div id="daypop" class="pop"><div id="dayscrim" class="scrim"></div>
+<div id="daycard" class="popcard" role="dialog" aria-modal="true" aria-labelledby="dayname" tabindex="-1">
+<h2 id="dayname"></h2><p id="dayhol" hidden></p><p id="daynote" hidden></p>
+<div id="daytypes" role="group" aria-label="Type of day"></div>
+<div class="act" id="dayact" hidden><button type="button" id="dayclear">Remove</button></div>
+</div></div>
+<script>
+{
+const $=i=>document.getElementById(i),menu=$('menu'),page=$('page');
+const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const FIRST=2026; // the calendar starts in January of this year
+const home=()=>{const d=new Date();return d.getFullYear()<FIRST?new Date(FIRST,0,1):d}; // today, or the first month until then
+const now=home();
+let y=now.getFullYear(),m=now.getMonth(); // month on the Month page
+let yr=y;                                  // year on the Year page
+
+// One card of a pager. o: -1 previous, 0 current, 1 next.
+const sheetAt=o=>`translateY(calc(${o} * (100% + 109px + var(--gap))))`;
+const sheet=(o,cls,title,body)=>`<div class="sheet ${cls}" style="transform:${sheetAt(o)}"${o?' aria-hidden="true" inert':''}><h2>${title}</h2>${body}</div>`;
+
+// Weeks start on Monday.
+const lead=(Y,M)=>(new Date(Y,M,1).getDay()+6)%7;
+
+// South African public holidays, worked out for any year: the fixed dates, Good Friday and Family Day from Easter,
+// and the Monday after any that falls on a Sunday. One-off days the President declares are listed by hand.
+const extraHolidays={'2026-11-04':'Local Government Elections'};
+const holidayYears={};
+function holidaysIn(Y){
+  if(holidayYears[Y])return holidayYears[Y];
+  const list={},add=(m,d,name)=>{const t=new Date(Date.UTC(Y,m,d));list[t.toISOString().slice(0,10)]??=name;return t};
+  const fixed=[[0,1,"New Year's Day"],[2,21,'Human Rights Day'],[3,27,'Freedom Day'],[4,1,"Workers' Day"],[5,16,'Youth Day'],[7,9,"National Women's Day"],[8,24,'Heritage Day'],[11,16,'Day of Reconciliation'],[11,25,'Christmas Day'],[11,26,'Day of Goodwill']];
+  const a=Y%19,b=Y/100|0,c=Y%100,h=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=(a+11*h+22*l)/451|0,e=h+l-7*m+114,em=(e/31|0)-1,ed=e%31+1;
+  add(em,ed-2,'Good Friday');add(em,ed+1,'Family Day');
+  const sundays=fixed.filter(f=>add(...f).getUTCDay()===0);
+  for(const [m,d,name] of sundays)add(m,d+1,name+' (observed)');
+  for(const k in extraHolidays)if(k.startsWith(Y+'-'))list[k]=extraHolidays[k];
+  return holidayYears[Y]=list;
+}
+const holidayOn=k=>holidaysIn(+k.slice(0,4))[k]||'';
+
+// Rosters: D day, N night, S standby (off between days and nights), R rest (off between nights and days).
+// The 28-day cycle starts on a Friday and repeats both ways, so earlier years are filled in by running it backwards.
+const cycle='DDDSSNNRRRDDSSNNNRRDDSSSNNRR';
+const DUTY={D:'Day',N:'Night',S:'Standby',R:'Rest'},SWAP={D:'N',N:'D',S:'R',R:'S'};
+const rosters={ // start: first day of a cycle; swap: days and nights trade places
+  1:{start:Date.UTC(2027,0,1)},
+  2:{start:Date.UTC(2027,0,1),swap:true},
+  4:{start:Date.UTC(2026,11,25),swap:true},
+  3:{start:Date.UTC(2026,11,25)} // puts its Monday and Tuesday day shifts on 4 and 5 January 2027
+};
+let shift=0; // selected shift, 0 = none
+const dutyOn=(Y,M,D)=>{
+  const ro=rosters[shift];if(!ro)return '';
+  const n=Math.round((Date.UTC(Y,M,D)-ro.start)/864e5),c=cycle[((n%28)+28)%28];
+  return ro.swap?SWAP[c]:c;
+};
+
+// Leave: one type per date, keyed YYYY-MM-DD. It takes the place of that day's shift on the calendar.
+const leaveTypes=['Sick','Family','Occasional','Annual','Overtime','Other']; // the colours (.lv0 to .lv5) go by position
+const menuTypes=leaveTypes;
+const noted=t=>t==='Overtime'||t==='Other'; // these can carry a note
+let notes={}; // YYYY-MM-DD: text
+let taken={},pending={}; // pending: changes not yet confirmed by the account's storage ('' = removed)
+const key=(Y,M,D)=>`${Y}-${String(M+1).padStart(2,'0')}-${String(D).padStart(2,'0')}`;
+const shortLeave=t=>({Occasional:'Occ.',Overtime:'OT'})[t]||t; // the full words are too wide for a day on the Month page
+const fullLeave=t=>t==='Overtime'?t:t+' leave';
+const leaveClass=t=>t?'lv lv'+leaveTypes.indexOf(t):'';
+
+// The annual leave bar for the cell at i, when the leave runs over more than one day; it breaks at the end of a week and where the month changes
+const annualBar=(i,at,M)=>{
+  const is=j=>taken[keyOf(at(j))]==='Annual',seg=j=>at(j).getMonth()===M;
+  if(!is(i-1)&&!is(i+1))return '';
+  const starts=!is(i-1)||i%7===0||seg(i-1)!==seg(i);if(!starts)return '<small class="held">Annual</small>';
+  let n=1;while((i+n)%7&&is(i+n)&&seg(i+n)===seg(i))n++;
+  const L=i%7&&is(i-1),R=(i+n)%7&&is(i+n),said=!(L||R)||seg(i); // L, R: joined on that side; each week's bar has round ends
+  // named once on every week; where a week is split between two months, on the part in the month shown
+  return `<small class="bar${n>1?' long':''}" title="Annual leave" style="--n:${n};--a:${L?'0px':'var(--in)'};--b:${R?'0px':'var(--in)'};--rad:${L?'0 ':'6px '}${R?'0 0 ':'6px 6px '}${L?'0':'6px'}">${said?n>1?'Annual leave':'Annual':'&nbsp;'}</small>`;
+};
+const monthSheet=o=>{
+  const first=new Date(y,m+o,1);
+  if(first.getFullYear()<FIRST)return '';
+  const Y=first.getFullYear(),M=first.getMonth(),l=lead(Y,M),today=new Date().toDateString();
+  const at=i=>new Date(Y,M,1-l+i);let days='';
+  for(let i=0;i<42;i++){
+    const d=at(i),t=d.toDateString()===today;
+    const out=d.getMonth()!==M,duty=dutyOn(d.getFullYear(),d.getMonth(),d.getDate()),off=taken[key(d.getFullYear(),d.getMonth(),d.getDate())];
+    const hol=holidayOn(key(d.getFullYear(),d.getMonth(),d.getDate()));
+    days+=`<div data-k="${key(d.getFullYear(),d.getMonth(),d.getDate())}" class="${duty} ${leaveClass(off)} ${(duty||off)&&out?'faded':''}"><time class="${d.getMonth()!==M?'out':''} ${t?'today':''}"${t?' aria-current="date"':''}>${d.getDate()}</time>${off==='Annual'&&annualBar(i,at,M)||(off?`<small title="${fullLeave(off)}">${shortLeave(off)}</small>`:duty?`<small>${DUTY[duty]}</small>`:'')}${hol?`<i class="hol" role="img" aria-label="${hol}"></i>`:''}</div>`;
+  }
+  return sheet(o,'month',`${names[M]} <span>${Y}</span>`,`<button type="button" class="mshare" aria-label="Share your roster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.8 7.4L12 3.2l4.2 4.2M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/></svg></button><div class="week">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span>${d}</span>`).join('')}</div><div class="days">${days}</div>`);
+};
+
+const yearCards=yr=>{
+  const t=new Date(),thisYear=t.getFullYear()===yr;
+  return `<div class="year">${names.map((n,M)=>{
+    const l=lead(yr,M),count=new Date(yr,M+1,0).getDate(),isNow=thisYear&&t.getMonth()===M;
+    let days=[...'MTWTFSS'].map(d=>`<u>${d}</u>`).join('');
+    for(let d=1;d<=count;d++){
+      const c=[isNow&&t.getDate()===d?'today':(l+d-1)%7>4?'we':'',dutyOn(yr,M,d),leaveClass(taken[key(yr,M,d)])].join(' ').trim();
+      days+=`<i${c?` class="${c}"`:''}${d===1?` style="grid-column-start:${l+1}"`:''}>${d}</i>`;
+    }
+    return `<button type="button" data-m="${M}" aria-label="Open ${n} ${yr}"${isNow?' class="now"':''}><b>${n}</b><span class="mini-days" aria-hidden="true">${days}</span></button>`;
+  }).join('')}</div>`;
+};
+const labelYear=()=>{$('yearname').textContent=yr;$('prev').style.visibility=yr>FIRST?'':'hidden'};
+// Summary: days worked in a year, up to and including today. Leave on a shift day isn't work; overtime counts once, whatever the roster says.
+const sumYr=2027; // the only year that is totalled
+const workedIn=Y=>{
+  const t=new Date(),stop=Math.min(new Date(t.getFullYear(),t.getMonth(),t.getDate()),new Date(Y,11,31)),n={D:0,N:0,OT:0,total:0,Sick:0,Occasional:0,Family:0,Other:0};
+  for(const d=new Date(Y,0,1);d<=stop;d.setDate(d.getDate()+1)){
+    const off=taken[key(Y,d.getMonth(),d.getDate())],duty=dutyOn(Y,d.getMonth(),d.getDate()),k=off?off==='Overtime'?'OT':'':duty==='D'||duty==='N'?duty:'';
+    if(k){n[k]++;n.total++}
+    if(off in n)n[off]++; // every marked day, whatever the roster says
+  }
+  return n;
+};
+// Annual leave is only used up on day and night shifts, not on standby or rest. With no shift picked, every day counts.
+const leaveDays=run=>shift?run.filter(k=>/[DN]/.test(dutyOn(...k.split('-').map((v,i)=>i===1?v-1:+v)))).length:run.length;
+// Runs of annual leave in any year, each as [first day, last day, number of leave days]. Only the totals are kept to one year.
+const annualRuns=()=>{
+  const runs=[];let next='';
+  for(const k of Object.keys(taken).filter(k=>taken[k]==='Annual').sort()){
+    if(k===next){const r=runs.at(-1);r[1]=k;r[2]+=leaveDays([k])}else runs.push([k,k,leaveDays([k])]);
+    const d=dateOf(k);d.setDate(d.getDate()+1);next=keyOf(d);
+  }
+  return runs;
+};
+const rangeText=(a,b)=>{ // the year is named when it isn't the one being totalled
+  const [p,q]=[dateOf(a),dateOf(b)],[Y,Z]=[p.getFullYear(),q.getFullYear()],m=d=>' '+names[d.getMonth()],end=q.getDate()+m(q)+(Z!==sumYr||Y!==Z?' '+Z:'');
+  return a===b?end:p.getDate()+(Y!==Z?m(p)+' '+Y:p.getMonth()!==q.getMonth()?m(p):'')+' – <span>'+end+'</span>';
+};
+const annualCard=()=>{ // always there: leave under way, then what is coming up, then what has been taken
+  const runs=annualRuns(),today=keyOf(new Date()),now=runs.filter(([a,b])=>a<=today&&b>=today),next=runs.filter(([a])=>a>today),past=runs.filter(([,b])=>b<today);
+  const full=k=>{const d=dateOf(k);return `<span>${d.getDate()} ${names[d.getMonth()]} ${d.getFullYear()}</span>`};
+  const row=(text,note,n)=>`<div><dt>${text}${note?`<small>${note}</small>`:''}</dt><dd>${n} day${n===1?'':'s'}</dd></div>`;
+  return `<div class="sumcard sumannual lv${leaveTypes.indexOf('Annual')}"><h3>Annual leave</h3><dl>${runs.length?
+    now.map(([a,b,n])=>row(rangeText(a,b),'On leave now',n)).join('')+
+    next.map(([a,,n],i)=>row((i?'Then starts again on ':'Annual leave starts on ')+full(a),'',n)).join('')+
+    past.map(([a,b,n])=>row(rangeText(a,b),'Taken',n)).join('')
+    :'<div><dt class="none">Annual leave not planned</dt></div>'}</dl></div>`;
+};
+const markMore=()=>{const l=document.querySelector('.sumannual dl');l?.classList.toggle('more',l.scrollHeight-l.clientHeight-l.scrollTop>4)};
+$('sumbody').addEventListener('scroll',markMore,true);addEventListener('resize',markMore);
+const drawSum=()=>{
+  const t=new Date(),now=t.getFullYear();
+  const n=workedIn(sumYr),row=(c,name,v)=>`<div style="--c:${c}"><i></i><dt>${name}</dt><dd>${v}</dd></div>`;
+  $('sumbody').innerHTML=`<div class="sumcard"><h3>Days worked in ${sumYr}</h3>`+(shift?`<p class="big">${n.total}</p><p class="when">${sumYr===now?'1 January to today, '+t.getDate()+' '+names[t.getMonth()]:now<sumYr?'Counting starts on 1 January '+sumYr:'The whole of '+sumYr}</p><dl class="shifts3">${row('var(--day)','Day shifts',n.D)}${row('var(--night)','Night shifts',n.N)}${row('#c3c7d1','Overtime',n.OT)}</dl>`:'<p class="when">Pick a shift in the dock to see your total.</p>')+`</div><div class="sumpair">${[['Sick','Sick'],['Occasional','Occasional'],['Family','Family'],['Other','Other']].map(([k,name])=>`<div class="sumcard lv${leaveTypes.indexOf(k)}"><h3>${name}</h3><p class="mid">${n[k]}</p></div>`).join('')}</div>${annualCard()}`;markMore();
+};
+const drawYear=()=>{drawSum();dropSide();labelYear();$('months').innerHTML=yearCards(yr)}; // same height, so the scroll position stays
+
+// Sliding between years. Only transform and opacity move, so the browser can run it on the graphics chip.
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+let side=null,sideDir=0,sideYear=0,runs=[],slideDone=null; // side: the neighbouring year's cards, sitting just off screen
+const mainCards=()=>$('months').querySelector('.year:not(.side)');
+const shiftTo=(el,x)=>{el.style.transform=x?`translate3d(${x}px,0,0)`:''};
+function dropSide(){ // finish a running slide at once and tidy up
+  const done=slideDone;slideDone=null;
+  for(const a of runs)a.cancel();
+  runs=[];done?.();
+  side?.remove();side=null;sideDir=0;
+  $('months').classList.remove('sliding');
+  $('yearbar').querySelector('.ghost')?.remove();
+  const c=mainCards();if(c)shiftTo(c,0);
+}
+const addSide=(dir,to=yr+dir)=>{
+  if(sideDir===dir&&sideYear===to)return true;
+  side?.remove();side=null;sideDir=0;
+  if(to<FIRST)return false;
+  $('months').insertAdjacentHTML('beforeend',yearCards(to));
+  side=$('months').lastElementChild;side.classList.add('side');side.inert=true;sideDir=dir;sideYear=to;
+  $('months').classList.add('sliding');
+  return true;
+};
+const dragCards=x=>{ // follow the finger
+  const W=$('months').clientWidth,ok=addSide(x<0?1:-1);
+  shiftTo(mainCards(),ok?x:x*.2);
+  if(ok)shiftTo(side,x+sideDir*W);
+};
+const run=(el,from,to,ms,fade)=>{
+  const a=el.animate([{transform:`translate3d(${from}px,0,0)`,...(fade&&{opacity:fade[0]})},{transform:`translate3d(${to}px,0,0)`,...(fade&&{opacity:fade[1]})}],{duration:ms,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'});
+  runs.push(a);return a;
+};
+const slideYear=(d,x=0,lx=0,to=yr+d)=>{ // d 1: later year, -1: earlier; to: which year; x and lx: where a swipe left the cards and the label
+  if(to<FIRST)return;
+  if(slideDone)dropSide();
+  addSide(d,to);
+  const W=$('months').clientWidth,old=mainCards(),fresh=side,label=$('yearname');
+  const ghost=label.cloneNode(true);ghost.removeAttribute('id');ghost.removeAttribute('aria-live');ghost.setAttribute('aria-hidden','true');ghost.className='ghost';
+  ghost.style.left=label.offsetLeft+'px';
+  yr=to;labelYear();
+  slideDone=()=>{old.remove();fresh.classList.remove('side');fresh.inert=false;side=null;shiftTo(fresh,0)};
+  if(calm.matches){dropSide();return}
+  $('yearbar').append(ghost);
+  run(old,x,-d*W,420);
+  run(ghost,lx,-d*110,300,[Math.max(.15,1-Math.abs(lx)/110),0]);
+  run(label,d*110,0,420,[0,1]);
+  run(fresh,x+d*W,0,420).onfinish=dropSide;
+};
+$('prev').addEventListener('click',()=>slideYear(-1));
+$('next').addEventListener('click',()=>slideYear(1));
+$('yearname').addEventListener('click',()=>{ // back to the current year in one slide; if already there, to the current month
+  const to=home().getFullYear();
+  if(to!==yr)slideYear(to>yr?1:-1,0,0,to);
+  else $('months').querySelector('.now')?.scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'});
+});
+{ // swipe left or right on the year
+  const bar=$('yearbar'),label=$('yearname');
+  let drag=null,moved=false;
+  const place=d=>{label.style.transform=d?`translateX(${d}px)`:'';label.style.opacity=d?Math.max(.15,1-Math.abs(d)/110):''};
+  const pull=d=>Math.max(-90,Math.min(90,d*(d>0&&yr<=FIRST?.2:.7)));
+  bar.addEventListener('pointerdown',e=>{if(drag||e.button)return;moved=false;drag={id:e.pointerId,x:e.clientX,t:e.timeStamp,d:0}});
+  bar.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    drag.d=e.clientX-drag.x;
+    if(!moved&&Math.abs(drag.d)>6){moved=true;bar.setPointerCapture(e.pointerId);if(slideDone)dropSide()}
+    if(moved){place(pull(drag.d));dragCards(drag.d)}
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const {d,t}=drag,speed=Math.abs(d)/Math.max(1,e.timeStamp-t);drag=null;
+    if(!moved)return;
+    const lx=pull(d);place(0);
+    if(e.type==='pointerup'&&(Math.abs(d)>55||(Math.abs(d)>20&&speed>.3))&&(d<0||yr>FIRST))slideYear(d<0?1:-1,d,lx);
+    else if(calm.matches)dropSide();
+    else{ // spring back
+      const W=$('months').clientWidth;
+      if(side)run(side,d+sideDir*W,sideDir*W,260);
+      run(label,lx,0,260);
+      run(mainCards(),side?d:d*.2,0,260).onfinish=dropSide;
+    }
+  };
+  bar.addEventListener('pointerup',end);bar.addEventListener('pointercancel',end);
+  bar.addEventListener('pointerleave',e=>{if(!moved)end(e)});
+  bar.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();e.preventDefault()}},true);
+  bar.addEventListener('touchmove',e=>{if(moved)e.preventDefault()},{passive:false});
+}
+
+// Vertical pager: swipe, wheel or arrow keys. step(dir) changes the state and returns what to announce.
+// Cards are kept and moved rather than rebuilt: after each slide only the one new neighbour is made, once things are still.
+const pager=(el,render,step,can)=>{ // can(dir): whether there is anything that way
+  const track=el.querySelector('.track');
+  let pending=0,timer=0,later=0,drag=null,lastWheel=0,locked=false,dragged=false,jumped=false;
+  const H=()=>el.clientHeight; // one card's travel
+  const move=(v,ease)=>{track.style.transition=ease?'transform .36s cubic-bezier(.22,.8,.24,1)':'none';track.style.transform=`translate3d(0,${v}px,0)`};
+  const now=()=>new DOMMatrixReadOnly(getComputedStyle(track).transform).m42; // where it is on screen, even mid-slide
+  const at=o=>[...track.children].find(c=>+c.dataset.o===o);
+  const place=(c,o)=>{c.dataset.o=o;c.style.transform=sheetAt(o);c.inert=!!o;o?c.setAttribute('aria-hidden','true'):c.removeAttribute('aria-hidden')};
+  const add=o=>{const html=render(o);if(html){track.insertAdjacentHTML('beforeend',html);track.lastElementChild.dataset.o=o}};
+  const fill=()=>{clearTimeout(later);for(const o of [0,-1,1])if(!at(o))add(o)};
+  const draw=()=>{
+    const had=track.contains(document.activeElement);
+    track.textContent='';fill();move(0);
+    if(had)el.focus({preventScroll:true});
+  };
+  const commit=()=>{ // make the card being slid to the current one; returns how far it still is from its place
+    const d=pending,rest=now()+d*H();
+    clearTimeout(timer);pending=0;
+    $('say').textContent=step(d);
+    for(const c of [...track.children]){
+      const o=+c.dataset.o-d;
+      if(Math.abs(o)>1||(jumped&&o))c.remove();else place(c,o);
+    }
+    jumped=false;move(rest);
+    clearTimeout(later);later=setTimeout(fill,90);
+    return rest;
+  };
+  const settle=()=>{if(pending){commit();move(0)}};
+  const go=dir=>{
+    if(drag)return;
+    if(pending)commit();
+    if(!can(dir)){move(0,true);return}
+    fill();track.getBoundingClientRect();
+    pending=dir;move(-dir*H(),true);timer=setTimeout(settle,380);
+  };
+  const jump=(dir,prepare)=>{ // slide straight to a far-off card
+    settle();
+    for(const c of [...track.children])if(+c.dataset.o)c.remove();
+    prepare();add(dir);add(-dir);jumped=true;go(dir);
+  };
+  el.addEventListener('pointerdown',e=>{
+    if(drag||e.button)return;
+    const base=pending?commit():now(); // catch a moving card where it is
+    if(base)move(base);
+    dragged=false;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,d:0,base};
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    drag.d=e.clientY-drag.y;
+    if(!dragged&&Math.abs(drag.d)>6&&Math.abs(drag.d)>=Math.abs(e.clientX-drag.x)){dragged=true;fill();el.setPointerCapture(e.pointerId)} // smaller moves stay taps
+    if(dragged)move(drag.base+drag.d*(can(drag.d<0?1:-1)?1:.25));
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const {d,t,base}=drag,speed=Math.abs(d)/Math.max(1,e.timeStamp-t);drag=null;
+    if(!dragged){if(base)move(0,true);return}
+    if(e.type==='pointerup'&&(Math.abs(d)>H()*.2||(Math.abs(d)>24&&speed>.3))&&can(d<0?1:-1))go(d<0?1:-1);
+    else move(0,true);
+  };
+  const cancel=()=>{if(drag&&(dragged||drag.base))move(0,true);drag=null;dragged=false};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('pointerleave',e=>{if(!dragged)end(e)});
+  el.addEventListener('click',e=>{if(dragged&&e.detail){e.stopPropagation();e.preventDefault()}},true);
+  el.addEventListener('touchmove',e=>{if(dragged)e.preventDefault()},{passive:false});
+  el.addEventListener('wheel',e=>{ // one step per wheel or trackpad gesture
+    e.preventDefault();
+    if(e.timeStamp-lastWheel>160)locked=false;
+    lastWheel=e.timeStamp;
+    if(!locked&&Math.abs(e.deltaY)>4){locked=true;go(e.deltaY>0?1:-1)}
+  },{passive:false});
+  return {draw,settle,go,jump,cancel,busy:()=>!!(drag||pending)};
+};
+
+const pagers={
+  cal:pager($('cal'),monthSheet,d=>{const n=new Date(y,m+d,1);y=n.getFullYear();m=n.getMonth();return names[m]+' '+y},d=>d>0||y>FIRST||m>0)
+};
+
+// Tapping the month's name slides back to the current month in one move, however far away it is
+const goMonth=t=>{
+  pagers.cal.settle();
+  const gap=(t.getFullYear()-y)*12+t.getMonth()-m;
+  if(!gap)return;
+  const dir=gap>0?1:-1;
+  pagers.cal.jump(dir,()=>{ // stand one month short of it, then take the last step
+    const beside=new Date(t.getFullYear(),t.getMonth()-dir,1);
+    y=beside.getFullYear();m=beside.getMonth();
+  });
+};
+$('cal').addEventListener('click',e=>{
+  if(e.target.closest('.mshare')){openShare(y);return}
+  if(e.target.closest('h2')){goMonth(home());return}
+  const c=e.target.closest('[data-k]');if(c)openDay(c.dataset.k);
+});
+
+// Dock: Month and Year always open on today; a month tapped on the Year page opens that month.
+let view='cal',dismiss=false;
+const tabs=[...document.querySelectorAll('#dock [data-v]')];
+const show=(id,at,keep)=>{
+  finishSlide();pagers[view]?.settle();view=id;
+  tabs.forEach((b,i)=>{
+    const on=b.dataset.v===id;$(b.dataset.v).hidden=!on;
+    if(on){b.setAttribute('aria-current','page');if(i<3)$('pill').style.transform=`translateX(${i*100}%)`}else b.removeAttribute('aria-current');
+  });
+  openMenu('');
+  if(keep)return;
+  const d=at||home();
+  if(id==='cal'){y=d.getFullYear();m=d.getMonth()}
+  if(id==='summary')drawSum();
+  if(id==='year'){yr=d.getFullYear();drawYear();$('months').scrollTop=0;$('months').querySelector('.now')?.scrollIntoView({block:'nearest'});paintFade()}
+  pagers[id]?.draw();
+};
+tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+// Swipe sideways between Month, Year and Summary
+const pages=['cal','year','summary'],mainEl=document.querySelector('main');
+let yearScroll=null; // the Year list's place, which hiding it would lose
+const paintFade=()=>{$('fade').style.opacity=Math.max(0,Math.min(1,$('months').scrollTop/16))};
+$('months').addEventListener('scroll',()=>{paintFade();if(view==='year')yearScroll=$('months').scrollTop},{passive:true});
+const reveal=id=>{ // unhide a page beside the current one, as it was last seen
+  const el=$(id);if(!el.hidden)return;
+  el.hidden=false;
+  if(id==='summary')drawSum();
+  if(id==='year'){
+    if(yearScroll===null){drawYear();$('months').querySelector('.now')?.scrollIntoView({block:'nearest'});yearScroll=$('months').scrollTop}
+    else $('months').scrollTop=yearScroll;
+    paintFade();
+  }
+};
+const placePage=(id,x,ease)=>{const t=$(id).style;t.transition=ease?'transform .32s cubic-bezier(.2,.8,.2,1)':'none';t.transform=x?`translateX(${x}px)`:'none'};
+let slideTimer=0;
+function finishSlide(){
+  clearTimeout(slideTimer);
+  for(const p of pages){const t=$(p).style;t.transition=t.transform='';$(p).hidden=p!==view}
+}
+{
+  let sw=null,swiped=false;
+  const near=d=>pages[pages.indexOf(view)+(d<0?1:-1)]; // page that a drag of d uncovers
+  const follow=d=>{
+    const n=near(d),W=mainEl.clientWidth;
+    for(const p of pages)if(p!==view&&p!==n)$(p).hidden=true;
+    placePage(view,n?d:d*.25);
+    if(n){reveal(n);placePage(n,d+(d<0?W:-W))}
+  };
+  mainEl.addEventListener('pointerdown',e=>{
+    swiped=false;
+    if(sw||e.button||dismiss||!pages.includes(view)||e.target.closest('#dock,#yearbar,#page'))return;
+    finishSlide();
+    sw={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,d:0};
+  },true);
+  mainEl.addEventListener('pointermove',e=>{
+    if(!sw||e.pointerId!==sw.id)return;
+    const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+    if(!swiped){
+      if(Math.abs(dy)>8&&Math.abs(dy)>=Math.abs(dx)){sw=null;return} // vertical: months or scrolling
+      if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy)*1.2)return;
+      swiped=true;pagers[view]?.cancel();mainEl.setPointerCapture(e.pointerId);
+    }
+    e.stopPropagation();sw.d=dx;follow(dx);
+  },true);
+  const end=e=>{
+    if(!sw||e.pointerId!==sw.id)return;
+    const {d,t}=sw,W=mainEl.clientWidth,from=view,n=near(d),speed=Math.abs(d)/Math.max(1,e.timeStamp-t);sw=null;
+    if(!swiped)return;
+    const turn=n&&e.type==='pointerup'&&(Math.abs(d)>W*.25||(Math.abs(d)>30&&speed>.35));
+    if(turn){show(n,null,true);reveal(from);placePage(from,d);placePage(n,d+(d<0?W:-W));$(n).getBoundingClientRect()}
+    placePage(from,turn?(d<0?-W:W):0,true);
+    if(n)placePage(n,turn?0:(d<0?W:-W),true);
+    slideTimer=setTimeout(finishSlide,340);
+  };
+  mainEl.addEventListener('pointerup',end,true);mainEl.addEventListener('pointercancel',end,true);
+  mainEl.addEventListener('click',e=>{if(swiped&&e.detail){e.stopPropagation();e.preventDefault()}swiped=false},true);
+  mainEl.addEventListener('touchmove',e=>{if(swiped)e.preventDefault()},{passive:false});
+}
+$('year').addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');
+  if(b){show('cal',new Date(yr,+b.dataset.m,1));$('say').textContent=names[m]+' '+y;if(!e.detail)$('cal').focus()}
+});
+
+// Right dock: expands upwards over the current page to pick a shift or a type of leave
+const mini=document.querySelector('.mini'),shiftBtn=$('shiftbtn'),leaveBtn=$('leavebtn');
+let menuOpen=''; // '', 'shifts' or 'leaves'
+try{shift=+localStorage.getItem('shift')||0}catch{}
+if(![1,2,3,4].includes(shift))shift=0;
+$('shifts').innerHTML=[1,2,3,4].map(n=>`<button type="button" data-n="${n}" style="--i:${n-1}">Shift ${n}</button>`).join('');
+const paintShift=()=>{
+  for(const b of $('shifts').querySelectorAll('[data-n]'))b.setAttribute('aria-pressed',+b.dataset.n===shift);
+};
+const nameShift=()=>{$('title').textContent=shift?'SHIFT '+shift:'SHIFT'};
+// Changing shift: the old roster fades out, then the new one fades in
+let fades=[];
+const fadeRoster=()=>{
+  const els=[$('cal').querySelector('.track'),$('months'),$('sumbody'),$('title')];
+  const swap=()=>{nameShift();pagers.cal.draw();drawYear()};
+  const from=els.map(e=>getComputedStyle(e).opacity); // a quick second pick carries on from where the first got to
+  for(const a of fades)a.cancel();
+  fades=[];
+  if(calm.matches){swap();return}
+  fades=els.map((e,i)=>e.animate([{opacity:from[i]},{opacity:0}],{duration:200,easing:'ease-in',fill:'forwards'}));
+  fades[0].onfinish=()=>{
+    swap();
+    const out=fades;
+    fades=els.map(e=>e.animate([{opacity:0},{opacity:1}],{duration:340,easing:'ease-out'}));
+    for(const a of out)a.cancel();
+  };
+};
+let leave=''; // type being added, while its popup is open
+$('leaves').innerHTML=menuTypes.map((t,i)=>`<button type="button" data-t="${t}" class="lv${i}" style="--i:${i}"><i></i>${t}</button>`).join('');
+const openMenu=id=>{
+  menuOpen=id;
+  mini.classList.toggle('open',!!id);$('dock').classList.toggle('up',!!id);mini.classList.toggle('leaves',id==='leaves');
+  for(const [m,b] of [['shifts',shiftBtn],['leaves',leaveBtn]]){$(m).classList.toggle('on',id===m);b.setAttribute('aria-expanded',id===m)}
+  for(const b of $('leaves').children)b.setAttribute('aria-pressed',b.dataset.t===leave);
+  const lit=!!id; // the bubble sits under the open menu's button
+  $('pill2').classList.toggle('off',!lit);
+  $('pill2').style.transform=lit?`translateX(${id==='shifts'?100:0}%)`:'';
+};
+shiftBtn.addEventListener('click',()=>openMenu(menuOpen==='shifts'?'':'shifts'));
+leaveBtn.addEventListener('click',()=>openMenu(menuOpen==='leaves'?'':'leaves'));
+$('leaves').addEventListener('click',e=>{
+  const b=e.target.closest('[data-t]');if(!b)return;
+  leave=b.dataset.t;
+  for(const o of $('leaves').children)o.setAttribute('aria-pressed',o===b);
+  setTimeout(()=>openMenu(''),200);
+  openPop();
+});
+// Leave popup
+const pop=$('pop'),card=$('popcard');
+let mode='one'; // 'one' day or 'more': a run of days
+const setSpan=v=>{
+  mode=v;to='';
+  for(const b of $('span').children)b.setAttribute('aria-pressed',b.dataset.s===v);
+  if(pick)drawPick();
+};
+// Date picker. from and to are YYYY-MM-DD or ''; to is only used for a run of days.
+let noteTyped=false; // once typed in, picking another date leaves the note alone
+let pick=null,from='',to=''; // pick: first of the month shown
+const dateOf=k=>{const [Y,M,D]=k.split('-').map(Number);return new Date(Y,M-1,D)};
+const keyOf=d=>key(d.getFullYear(),d.getMonth(),d.getDate());
+const chosenDays=()=>{
+  if(mode==='one')return from?[from]:[];
+  if(!from||!to)return [];
+  const out=[],d=dateOf(from);
+  while(keyOf(d)<=to){out.push(keyOf(d));d.setDate(d.getDate()+1)}
+  return out;
+};
+const runText=n=>{
+  const a=dateOf(from),b=dateOf(to),mo=d=>names[d.getMonth()],same=a.getFullYear()===b.getFullYear();
+  const left=!same?`${a.getDate()} ${mo(a).slice(0,3)} ${a.getFullYear()} – `:a.getMonth()!==b.getMonth()?`${a.getDate()} ${mo(a).slice(0,3)} – `:a.getDate()+'–';
+  return `${left}${b.getDate()} ${same&&a.getMonth()===b.getMonth()?mo(b):mo(b).slice(0,3)} ${b.getFullYear()}, ${n} days`;
+};
+// Three months sit side by side (before, shown, after) so a swipe only has to move them
+const track=$('ptrack');let grids=[...track.children];
+const fillPick=(el,d)=>{
+  const Y=pick.getFullYear(),first=new Date(Y,pick.getMonth()+d,1),yy=first.getFullYear(),M=first.getMonth(),l=lead(yy,M),count=new Date(yy,M+1,0).getDate(),now=keyOf(new Date());
+  let days='';
+  if(yy>=FIRST)for(let n=1;n<=count;n++){
+    const k=key(yy,M,n),off=taken[k],duty=dutyOn(yy,M,n),col7=(l+n-1)%7,c=[k===now?'today':'',duty,leaveClass(off),col7===0||n===1?'rowstart':'',col7===6||n===count?'rowend':''].join(' ').trim();
+    days+=`<button type="button" data-k="${k}" class="${c}"${n===1?` style="grid-column-start:${l+1}"`:''} aria-label="${n} ${names[M]}${off?', '+fullLeave(off):duty?', '+DUTY[duty].toLowerCase():''}">${n}</button>`;
+  }
+  el.innerHTML=days;
+};
+const placePick=()=>{
+  grids.forEach((g,i)=>{g.style.setProperty('--at',i-1);g.inert=i!==1});
+  $('pmonth').textContent=names[pick.getMonth()]+' '+pick.getFullYear();
+  $('pprev').style.visibility=pick.getFullYear()>FIRST||pick.getMonth()?'':'hidden';
+};
+const drawPick=()=>{grids.forEach((g,i)=>fillPick(g,i-1));placePick();paintAct()};
+const paintAct=()=>{
+  const run=chosenDays();
+  for(const g of grids)for(const b of g.children){
+    const k=b.dataset.k,end=!!k&&(k===from||(mode==='more'&&k===to)),inside=mode==='more'&&!!to&&k>from&&k<to;
+    b.classList.toggle('end',end);b.classList.toggle('in',inside);b.setAttribute('aria-pressed',end||inside);
+  }
+  if(!noteTyped)$('note').value=noted(leave)&&taken[from]===leave?notes[from]||'':'';
+  $('hint').classList.toggle('solo',mode==='one');
+  $('hint').textContent=mode==='one'?noted(leave)&&from?dateOf(from).getDate()+' '+names[dateOf(from).getMonth()]+' '+dateOf(from).getFullYear():'':run.length?runText(leave==='Annual'?leaveDays(run):run.length):from?'Now tap the last day':'Tap the first day';
+  $('apply').disabled=!run.length;$('drop').hidden=!run.some(k=>taken[k]);
+};
+const tapDay=k=>{
+  if(mode==='one'||!from||to){from=k;to=''} // a third tap starts a new run
+  else if(k===from)from='';
+  else if(k<from){to=from;from=k}
+  else to=k;
+  paintAct();
+};
+let glide=null;
+const trackAt=()=>new DOMMatrix(getComputedStyle(track).transform).m41;
+const holdTrack=x=>{glide?.cancel();glide=null;track.style.transform=x?`translate3d(${x}px,0,0)`:''};
+const easeTrack=(x,ms)=>{ // from x back to rest
+  holdTrack(0);
+  if(x&&!calm.matches)glide=track.animate([{transform:`translate3d(${x}px,0,0)`},{transform:'translate3d(0,0,0)'}],{duration:ms,easing:'cubic-bezier(.22,.8,.24,1)'});
+};
+const canTurn=d=>d>0||pick.getFullYear()>FIRST||pick.getMonth()>0;
+const turnPick=d=>{ // carries on from wherever a swipe or the last slide has got to
+  if(!canTurn(d))return;
+  const W=$('pdays').clientWidth,x=Math.max(-W,Math.min(W,trackAt()+d*W));
+  pick=new Date(pick.getFullYear(),pick.getMonth()+d,1);
+  if(d>0)grids.push(grids.shift());else grids.unshift(grids.pop());
+  fillPick(grids[1+d],d);placePick();paintAct();
+  easeTrack(x,380);
+  if(!calm.matches)$('pmonth').animate([{opacity:0,transform:`translate3d(${d*40}px,0,0)`},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.22,.8,.24,1)'});
+};
+{ // swipe left or right anywhere on the month
+  const zone=$('swipe');let drag=null,moved=false;
+  zone.addEventListener('pointerdown',e=>{if(drag||e.button)return;moved=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,d:0,base:0}});
+  zone.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dx=e.clientX-drag.x;
+    if(!moved){
+      if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(e.clientY-drag.y))return;
+      moved=true;zone.setPointerCapture(e.pointerId);drag.base=trackAt();
+    }
+    drag.d=dx;const x=drag.base+dx;
+    holdTrack(x>0&&!canTurn(-1)?x*.2:x);
+  });
+  const end=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const {d,t}=drag,speed=Math.abs(d)/Math.max(1,e.timeStamp-t);drag=null;
+    if(!moved)return;
+    const to=d<0?1:-1;
+    if(e.type==='pointerup'&&(Math.abs(d)>70||(Math.abs(d)>20&&speed>.3))&&canTurn(to))turnPick(to);
+    else easeTrack(trackAt(),260);
+  };
+  zone.addEventListener('pointerup',end);zone.addEventListener('pointercancel',end);
+  zone.addEventListener('pointerleave',e=>{if(!moved)end(e)});
+  zone.addEventListener('touchmove',e=>{if(moved&&e.cancelable)e.preventDefault()},{passive:false}); // no coasting afterwards, so a tap right after a swipe counts
+  zone.addEventListener('click',e=>{if(moved&&e.detail){e.stopPropagation();e.preventDefault()}},true); // the end of a swipe is not a tap on a date
+}
+$('pprev').addEventListener('click',()=>turnPick(-1));
+$('pnext').addEventListener('click',()=>turnPick(1));
+$('pdays').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)tapDay(b.dataset.k)});
+const showLeave=k=>{ // bring the changed date into view on whichever page is open
+  const [Y,M]=k.split('-').map(Number),d=new Date(Y,M-1,1);
+  pagers.cal.settle();pagers.cal.draw();
+  if(view==='summary'){show('cal',d);return}
+  if(view==='cal')goMonth(d);
+  drawYear();
+  if(view==='year'){
+    if(Y!==yr)slideYear(Y>yr?1:-1,0,0,Y);
+    const box=$('months'),b=box.querySelector(`.year:last-child [data-m="${M-1}"]`),room=box.clientHeight-parseFloat(getComputedStyle(box).paddingBottom);
+    if(b.offsetTop<box.scrollTop)box.scrollTop=b.offsetTop;
+    else if(b.offsetTop+b.offsetHeight>box.scrollTop+room)box.scrollTop=b.offsetTop+b.offsetHeight-room;
+  }
+};
+const finishLeave=t=>{const run=chosenDays();if(!run.length)return;const n=noted(t)?$('note').value.trim():'';closePop();setLeave(run,t,n);showLeave(run[0])};
+$('apply').addEventListener('click',()=>finishLeave(leave));
+$('drop').addEventListener('click',()=>finishLeave(''));
+
+// Saving: kept in this browser at once, then in the viewer's own private part of the artifact's database, so it follows their account
+const LS='leave-dates',isDate=k=>/^\d{4}-\d\d-\d\d$/.test(k);
+let owner='',col=null,slow=false;
+const clean=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,t])=>isDate(k)&&(t===''||leaveTypes.includes(t))));
+const cleanNotes=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,n])=>isDate(k)&&typeof n==='string'&&n).map(([k,n])=>[k,n.slice(0,300)]));
+try{const c=JSON.parse(localStorage.getItem(LS)||'{}');taken=clean(c.taken);pending=clean(c.pending);notes=cleanNotes(c.notes);owner=c.owner||''}catch{}
+const keep=()=>{try{localStorage.setItem(LS,JSON.stringify({owner,taken,pending,notes}))}catch{}};
+// A few dates are sent at a time, so a long run of leave doesn't flood the storage
+const sending=new Set(),tries={};
+const send=async k=>{
+  sending.add(k);
+  const t=pending[k],n=notes[k]||'';
+  try{
+    await(t?col.doc(k).set(n?{type:t,note:n}:{type:t}):col.doc(k).delete());
+    if(pending[k]===t&&(notes[k]||'')===n)delete pending[k];
+    delete tries[k];
+  }catch(e){
+    const again=['unavailable','resource_exhausted'].includes(e?.code||'unavailable');
+    tries[k]=again?(tries[k]||0)+1:4;
+    if(tries[k]<4)await new Promise(go=>setTimeout(go,900*tries[k]+Math.random()*400));
+  }
+  sending.delete(k);keep();pump();
+};
+const pump=()=>{
+  if(col)for(const k of Object.keys(pending)){
+    if(sending.size>=3)break;
+    if(!sending.has(k)&&(tries[k]||0)<4)send(k);
+  }
+};
+const setLeave=(run,t,n='')=>{
+  for(const k of run){if(n)notes[k]=n;else delete notes[k];if(t)taken[k]=t;else delete taken[k];}
+  keep();pump();
+};
+const refresh=()=>{ // redraw once nothing is moving
+  if(pagers.cal.busy()||slideDone){setTimeout(refresh,400);return}
+  pagers.cal.draw();drawYear();if(pop.classList.contains('open'))drawPick();
+};
+navigator.storage?.persist?.().catch?.(()=>{}); // ask the browser not to clear the saved days
+const outside=on=>{for(const e of [document.querySelector('header'),mainEl])e.inert=on};
+const openPop=k=>{ // k: a date to start with, if any
+  from=k||'';to='';pick=k?new Date(dateOf(k).getFullYear(),dateOf(k).getMonth(),1):view==='cal'?new Date(y,m,1):new Date(home().getFullYear(),home().getMonth(),1);
+  noteTyped=false;$('note').hidden=!noted(leave);$('note').placeholder='Add a note';$('note').setAttribute('aria-label','Note for '+leave.toLowerCase());
+  card.classList.toggle('hasnote',noted(leave));endNote();
+  holdTrack(0);setSpan('one');card.setAttribute('aria-label',fullLeave(leave));
+  $('pnote').textContent=(slow&&!col)||(col&&Object.keys(pending).some(k=>(tries[k]||0)>=4))?'Your days are saved on this device only for now.':'';
+  pop.classList.add('open');outside(true);card.focus({preventScroll:true});
+};
+// While the note is being typed the calendar steps aside, so the box and the buttons stay above the keyboard
+let noteOff=0;
+const endNote=()=>{clearTimeout(noteOff);card.classList.remove('noting');$('note').scrollTop=0};
+$('note').addEventListener('focus',()=>{clearTimeout(noteOff);card.classList.add('noting')});
+$('note').addEventListener('blur',()=>{noteOff=setTimeout(endNote,250)}); // late enough for the tap that ended it to land
+$('note').addEventListener('input',()=>{noteTyped=true});
+const closePop=()=>{
+  if(document.activeElement===$('note'))$('note').blur();
+  pop.classList.remove('open');outside(false);leave='';leaveBtn.focus({preventScroll:true});
+  for(const o of $('leaves').children)o.setAttribute('aria-pressed',false);
+};
+$('span').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)setSpan(b.dataset.s)});
+$('scrim').addEventListener('click',()=>{if(card.classList.contains('noting')){$('note').blur();endNote()}else closePop()});$('shut').addEventListener('click',closePop);
+// Tapping a date on the Month page: one tap on a type marks that day
+const dayPop=$('daypop');
+let day=''; // YYYY-MM-DD while the popup is open
+$('daytypes').innerHTML=menuTypes.map((t,i)=>`<button type="button" data-t="${t}" class="lv${leaveTypes.indexOf(t)}"><i></i>${t}</button>`).join('');
+function openDay(k){
+  const d=dateOf(k);if(d.getFullYear()<FIRST)return;
+  day=k;
+  $('dayname').textContent=d.toLocaleDateString('en-ZA',{weekday:'long'})+' '+d.getDate()+' '+names[d.getMonth()];
+  $('dayhol').textContent=holidayOn(k);$('dayhol').hidden=!holidayOn(k);
+  for(const b of $('daytypes').children)b.setAttribute('aria-pressed',b.dataset.t===taken[k]);
+  $('dayact').hidden=!taken[k];
+  $('daynote').textContent=notes[k]||'';$('daynote').hidden=!notes[k];
+  dayPop.classList.add('open');outside(true);$('daycard').focus({preventScroll:true});
+}
+const closeDay=()=>{day='';dayPop.classList.remove('open');outside(false);$('cal').focus({preventScroll:true})};
+const markDay=t=>{
+  const k=day;if(!k)return;
+  closeDay();
+  if(noted(t)){leave=t;openPop(k);return} // dates and a note first
+  if((taken[k]||'')===t)return;
+  setLeave([k],t);pagers.cal.settle();pagers.cal.draw();drawYear();
+};
+$('daytypes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)markDay(b.dataset.t)});
+$('dayclear').addEventListener('click',()=>markDay(''));
+$('dayscrim').addEventListener('click',closeDay);
+$('shifts').addEventListener('click',e=>{
+  const b=e.target.closest('[data-n]');if(!b)return;
+  shift=shift===+b.dataset.n?0:+b.dataset.n; // tapping the picked shift clears it
+  try{localStorage.setItem('shift',shift)}catch{}
+  paintShift();fadeRoster();if(!e.detail)shiftBtn.focus();
+  setTimeout(()=>openMenu(''),220);
+});
+dismiss=false; // a tap outside the open list only closes it, unless it is on the dock or header
+document.addEventListener('pointerdown',e=>{
+  dismiss=menuOpen&&!e.target.closest('#dock,header');
+  if(menuOpen&&!mini.contains(e.target))openMenu('');
+},true);
+document.addEventListener('click',e=>{if(dismiss&&e.detail){e.stopPropagation();e.preventDefault()}dismiss=false},true);
+paintShift();nameShift();
+
+// Sharing: the chosen months become one PDF, a page each, handed to the device's share menu (or downloaded where there is none).
+const sharePop=$('sharepop');
+let shareYr=0,chosen=new Set(),saver=null,sharing=false; // chosen: 'YYYY-MM'
+saver={async save({filename,data}){
+  const file=new File([data],filename,{type:'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]})}catch(e){throw {code:e.name==='AbortError'?'declined':e.name==='NotAllowedError'?'again':'failed'}}
+    return;
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}};
+let ready=['',null]; // the last PDF made, so that a second tap can share it at once
+const monthKey=(Y,M)=>Y+'-'+String(M+1).padStart(2,'0');
+const paintShare=note=>{
+  $('shareyear').textContent=shareYr;$('shareyear').setAttribute('aria-label',shareYr+', select all 12 months');$('sprev').style.visibility=shareYr>FIRST?'':'hidden';
+  $('sharemonths').innerHTML=names.map((n,M)=>`<button type="button" data-m="${M}" aria-pressed="${chosen.has(monthKey(shareYr,M))}">${n}</button>`).join('');
+  noteShare(note);
+};
+const noteShare=note=>{
+  const n=chosen.size;
+  $('sharenote').textContent=note||(!shift?'Pick a shift in the dock first, then share':n?`${n} month${n>1?'s':''} of Shift ${shift} selected`:'Tap the months you want to share');
+  $('sharego').disabled=!n||!shift||sharing;
+};
+const openShare=Y=>{ // Y: the year of the month card it was opened from
+  shareYr=Y;chosen.clear();paintShare();
+  document.fonts?.load('600 60px Unbounded');for(const w of [400,500,600])document.fonts?.load(w+' 30px Figtree');
+  sharePop.classList.add('open');outside(true);$('sharecard').focus({preventScroll:true});
+};
+const closeShare=()=>{sharePop.classList.remove('open');outside(false);$('cal').focus({preventScroll:true})};
+$('sharescrim').addEventListener('click',closeShare);
+$('sprev').addEventListener('click',()=>{shareYr--;paintShare()});
+$('snext').addEventListener('click',()=>{shareYr++;paintShare()});
+$('shareyear').addEventListener('click',()=>{ // the whole year at once; again to clear it
+  if(sharing)return;
+  const all=names.map((_,M)=>monthKey(shareYr,M)),full=all.every(k=>chosen.has(k));
+  for(const k of all)if(full)chosen.delete(k);else chosen.add(k);
+  for(const b of $('sharemonths').children)b.setAttribute('aria-pressed',!full);
+  noteShare();
+});
+$('sharemonths').addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');if(!b||sharing)return;
+  const k=monthKey(shareYr,+b.dataset.m),on=!chosen.has(k);
+  if(on)chosen.add(k);else chosen.delete(k);
+  b.setAttribute('aria-pressed',on);noteShare();
+});
+const PW=1240,PH4=1754; // one A4 page, in dots
+const drawPage=(g,Y,M)=>{
+  const F=(w,s)=>`${w} ${s}px Figtree,-apple-system,sans-serif`,css=getComputedStyle(document.documentElement),V=n=>css.getPropertyValue(n).trim();
+  const text=(t,x,y,font,fill,align='center')=>{g.font=font;g.fillStyle=fill;g.textAlign=align;g.fillText(t,x,y)};
+  const box=(x,y,w,h,q,fill)=>{g.beginPath();g.moveTo(x+q,y);g.arcTo(x+w,y,x+w,y+h,q);g.arcTo(x+w,y+h,x,y+h,q);g.arcTo(x,y+h,x,y,q);g.arcTo(x,y,x+w,y,q);g.fillStyle=fill;g.fill()};
+  // Plain white, for printing. Only day and night shifts are in colour; leave and public holidays are left out.
+  const ink='#111113',grey='#6b6b72',line='#d9d9de';
+  g.textBaseline='alphabetic';
+  g.fillStyle='#fff';g.fillRect(0,0,PW,PH4);
+  const l=lead(Y,M),count=new Date(Y,M+1,0).getDate(),rows=Math.ceil((l+count)/7),RH=208,top=400,cw=(PW-128)/7;
+  text(names[M],72,190,F(600,92),ink,'left');const nw=g.measureText(names[M]+' ').width;text(Y,72+nw,190,F(400,92),grey,'left');
+  text('Shift '+shift,PW-72,190,F(600,60),ink,'right');
+  ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach((d,i)=>text(d,64+cw*(i+.5),312,F(500,36),grey));
+  for(let i=0;i<=rows;i++){g.fillStyle=line;g.fillRect(64,top-60+i*RH,PW-128,2)}
+  for(let d=1;d<=count;d++){
+    const i=l+d-1,x=64+cw*(i%7),y=top+RH*Math.floor(i/7),duty=dutyOn(Y,M,d),fill=duty==='D'?V('--day'):duty==='N'?V('--night'):'';
+    text(d,x+cw/2,y+22,F(500,52),ink);
+    if(fill)box(x+7,y+52,cw-14,58,15,fill);
+    text(DUTY[duty]||'',x+cw/2,y+93,F(fill?600:400,fill?35:33),duty==='D'?V('--dayink'):duty==='N'?'#fff':grey);
+  }
+};
+const makePdf=async list=>{
+  const c=document.createElement('canvas');c.width=PW;c.height=PH4;
+  const g=c.getContext('2d'),enc=new TextEncoder(),parts=[],at=[];let size=0;
+  const put=p=>{const b=typeof p==='string'?enc.encode(p):p;parts.push(b);size+=b.length},obj=(n,body)=>{at[n]=size;put(n+' 0 obj\n');for(const p of body)put(p);put('\nendobj\n')};
+  put('%PDF-1.4\n');
+  obj(1,['<</Type/Catalog/Pages 2 0 R>>']);
+  obj(2,[`<</Type/Pages/Count ${list.length}/Kids[${list.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`]);
+  for(const [i,k] of list.entries()){
+    const [Y,M]=k.split('-').map(Number),n=3+i*3;
+    drawPage(g,Y,M-1);
+    const blob=await new Promise(f=>c.toBlob(f,'image/jpeg',.92)),jpg=new Uint8Array(await blob.arrayBuffer()),draw='q 595 0 0 842 0 0 cm /P Do Q';
+    obj(n,[`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</P ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`]);
+    obj(n+1,[`<</Length ${draw.length}>>stream\n${draw}\nendstream`]);
+    obj(n+2,[`<</Type/XObject/Subtype/Image/Width ${PW}/Height ${PH4}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`,jpg,'\nendstream']);
+  }
+  const start=size;
+  put(`xref\n0 ${at.length}\n0000000000 65535 f \n${at.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${at.length}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+};
+$('sharego').addEventListener('click',async()=>{
+  if(sharing||!chosen.size||!shift)return;
+  const list=[...chosen].sort(),[Y,M]=list[0].split('-').map(Number),last=list.at(-1).slice(0,4);
+  const filename=`Shift ${shift} ${list.length===1?names[M-1]+' '+Y:'roster '+Y+(+last!==Y?'-'+last:'')}.pdf`;
+  let note='';sharing=true;noteShare('Preparing your file…');
+  try{
+    await document.fonts?.ready;
+    const id=shift+list.join();if(ready[0]!==id)ready=[id,await makePdf(list)];
+    await saver.save({filename,data:ready[1]});
+  }catch(e){
+    note=e?.code==='declined'?' ':e?.code==='again'?'Your file is ready. Tap Share again to send it.':e?.code==='rate_limited'?'Please wait a moment, then try again.':"The file couldn't be shared. Please try again.";
+  }
+  sharing=false;
+  if(note)noteShare(note.trim());else{noteShare();closeShare()}
+});
+
+// Weather on the menu page, from Open-Meteo (free for personal use, credited under each day's graphs).
+const SKY={ // drawing and colour for each kind of weather
+  sun:['wsun','<circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/>'],
+  part:['wcloud','<g stroke="#ffd24a"><path d="M8.2 10.6a3.6 3.6 0 1 1 5.9-3.4M9.5 1.8v1.4M4.2 4l1 1M2.6 9.2H4M14.6 3.4l-.9 1"/></g><path d="M8 20.5h9a3.8 3.8 0 0 0 .5-7.55 5.3 5.3 0 0 0-10.2.95A3.4 3.4 0 0 0 8 20.5z"/>'],
+  cloud:['wcloud','<path d="M7 18.5h10.2a4.3 4.3 0 0 0 .5-8.55A6 6 0 0 0 6.2 11 3.8 3.8 0 0 0 7 18.5z"/>'],
+  rain:['wwet','<path stroke="#c9ccd6" d="M7 14.5h10.2a4.3 4.3 0 0 0 .5-8.55A6 6 0 0 0 6.2 7 3.8 3.8 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1.2 3M12.6 17.5l-1.2 3M16.7 17.5l-1.2 3"/>'],
+  storm:['wsun','<path stroke="#c9ccd6" d="M7 14.5h10.2a4.3 4.3 0 0 0 .5-8.55A6 6 0 0 0 6.2 7 3.8 3.8 0 0 0 7 14.5z"/><path d="M12.8 13l-2.6 4h3.6l-2.4 4"/>']
+};
+const skyOf=c=>/thunder|storm/.test(c)?'storm':/rain|drizzle|shower|sleet|snow|hail/.test(c)?'rain':/part|mostly_clear|mostly_sunny/.test(c)?'part':/clear|sun/.test(c)?'sun':'cloud';
+const plain=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const knots=v=>Number.isFinite(v)?v/1.852:null; // the saved forecast is in km/h
+let forecast=null,wfail='',wopen=''; // wopen: the date whose card is open
+// Hour by hour: forecast.hours holds matching lists of local times, temperatures (°C) and wind speeds (km/h),
+// and rain: the mm expected from that time until the next one in the list.
+const hoursOf=k=>{
+  const H=forecast?.hours,zero=Date.parse(k+'T00:00Z');if(!Array.isArray(H?.time))return null;
+  const all=H.time.map((t,i)=>({h:(Date.parse(t+'Z')-zero)/36e5,temp:H.temp?.[i],wind:knots(H.wind?.[i])})).filter(p=>[p.h,p.temp,p.wind].every(Number.isFinite));
+  // The drawn line (p.s) evens out small wobbles between neighbouring hours; the figures that are read out stay exact.
+  all.forEach(p=>{p.s={temp:p.temp,wind:p.wind}});
+  for(let n=0;n<2;n++){
+    const was=all.map(p=>p.s);
+    all.forEach((p,i)=>{
+      if(!i||i===all.length-1||p.h-all[i-1].h>1||all[i+1].h-p.h>1)return;
+      const a=was[i-1],b=was[i],c=was[i+1];p.s={temp:(a.temp+2*b.temp+c.temp)/4,wind:(a.wind+2*b.wind+c.wind)/4};
+    });
+  }
+  const real=all.filter(p=>p.h>=0&&p.h<=24);if(real.length<3)return null;
+  const edge=h=>{ // where the line crosses midnight, between the readings on either side
+    const b=all.findIndex(p=>p.h>h),p=all[b-1],q=all[b];if(!p||!q||p.h===h)return [];
+    const f=(h-p.h)/(q.h-p.h);return [{h,temp:p.s.temp+(q.s.temp-p.s.temp)*f,wind:p.s.wind+(q.s.wind-p.s.wind)*f}];
+  };
+  const wet=[];if(Array.isArray(H.rain))all.forEach((p,i)=>{ // each stretch of rain that touches this day
+    const to=all[i+1]?.h??p.h+(p.h-(all[i-1]?.h??p.h-1)),mm=H.rain[H.time.findIndex(t=>(Date.parse(t+'Z')-zero)/36e5===p.h)];
+    if(Number.isFinite(mm)&&to>0&&p.h<24)wet.push({h:p.h,to,mm});
+  });
+  return {real,wet,line:[...edge(0),...real.map(p=>({h:p.h,...p.s})),...edge(24)],step:Math.max(...real.slice(1).map((p,i)=>p.h-real[i].h))};
+};
+const PANELS=[['temp','Temperature','#e0702a',v=>v.toFixed(0)+'°'],['wind','Wind speed','#3d94e8',v=>v.toFixed(0)+' kn']];
+const clock=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0');
+const PL=30,PH=92; // room for the scale on the left; height of each graph
+const mmText=v=>(v>=10||v===0?v.toFixed(0):v.toFixed(1))+' mm',span=b=>clock((b.h+24)%24)+'–'+clock(b.to%24);
+const rainGraph=(wet,x,W,hourMarks)=>{
+  if(!wet.length)return '';
+  const top=Math.max(...wet.map(b=>b.mm)),[hi,step]=[[1,.5],[2,1],[4,2],[6,2],[10,5],[20,10],[40,20]].find(([m])=>top<=m)||[Math.ceil(top/50)*50,Math.ceil(top/50)*25];
+  const y=v=>6+(PH-12)*(1-v/hi),total=wet.reduce((n,b)=>n+b.mm*(Math.min(b.to,24)-Math.max(b.h,0))/(b.to-b.h),0); // a stretch over midnight is shared between the two days
+  let g='';for(let t=0;t<=hi;t+=step)g+=`<path class="grid" d="M${PL} ${y(t)}H${W-6}"/><text x="${PL-8}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
+  const bars=wet.map((b,i)=>{
+    if(!b.mm)return '';
+    const l=x(Math.max(b.h,0))+1,e=x(Math.min(b.to,24))-1,h=Math.max(2,y(0)-y(b.mm)),q=Math.min(3,h);
+    return `<path class="bar" data-i="${i}" d="M${l} ${y(0)}v${q-h}q0 ${-q} ${q} ${-q}H${e-q}q${q} 0 ${q} ${q}V${y(0)}z"/>`;
+  }).join(''),said=total<.05?'None expected':mmText(total)+' in total';
+  return `<div class="wrain" style="--c:#1fa67a"><p class="whead">Rain<em data-range="${said}">${said}</em></p><svg height="${PH+18}" viewBox="0 0 ${W} ${PH+18}" role="img" aria-label="Rain: ${wet.filter(b=>b.mm).map(b=>span(b)+' '+mmText(b.mm)).join(', ')||said}">${g}${hourMarks}${bars}<path class="hair" d=""/></svg></div>`;
+};
+// A smooth curve through every reading. It never swings above or below the readings on either side, so it shows no false highs or lows.
+const curve=P=>{
+  const n=P.length,s=P.slice(1).map((p,i)=>(p[1]-P[i][1])/(p[0]-P[i][0])),w=P.slice(1).map((p,i)=>p[0]-P[i][0]);
+  const m=P.map((_,i)=>{
+    if(!i)return s[0];if(i===n-1)return s[n-2];
+    const a=s[i-1],b=s[i];if(a*b<=0)return 0;
+    const u=2*w[i]+w[i-1],v=w[i]+2*w[i-1];return (u+v)/(u/a+v/b);
+  });
+  return P.reduce((d,p,i)=>{
+    if(!i)return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    const q=P[i-1],t=w[i-1]/3;
+    return d+`C${(q[0]+t).toFixed(1)} ${(q[1]+m[i-1]*t).toFixed(1)} ${(p[0]-t).toFixed(1)} ${(p[1]-m[i]*t).toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+  },'');
+};
+let paintHour=null;
+const drawHours=()=>{
+  const li=$('wdays').querySelector('.wopen'),box=li?.querySelector('.wfold>div');paintHour=null;if(!box)return;
+  const data=hoursOf(wopen),W=li.clientWidth-28;
+  if(!data){box.innerHTML='<div class="wgraph"><p class="wsrc">There is no hourly forecast for this day yet.</p></div>';return}
+  const x=h=>PL+(W-PL-6)*h/24,ys={};
+  const hourMarks=[0,6,12,18,24].map(h=>`<text x="${x(h)}" y="${PH+14}" text-anchor="${h===24?'end':h?'middle':'start'}">${clock(h)}</text>`).join('');
+  box.innerHTML='<div class="wgraph">'+PANELS.map(([f,name,c,say],n)=>{
+    const v=[...data.line,...data.real].map(p=>p[f]),step=f==='temp'||Math.max(...v)<=15?5:10;
+    let lo=f==='temp'?Math.floor((Math.min(...v)-.5)/5)*5:0,hi=Math.max(lo+step*2,Math.ceil(Math.max(...v)/step)*step);
+    const y=ys[f]=v=>6+(PH-12)*(1-(v-lo)/(hi-lo)),last=n===PANELS.length-1&&!data.wet.length;let g='';
+    for(let t=lo;t<=hi;t+=step)g+=`<path class="grid" d="M${PL} ${y(t)}H${W-6}"/><text x="${PL-8}" y="${y(t)+4}" text-anchor="end">${t}${f==='temp'?'°':''}</text>`;
+    if(last)g+=hourMarks;
+    const real=data.real.map(p=>p[f]),range=`${Math.round(Math.min(...real))} to ${say(Math.max(...real))}`;
+    return `<div style="--c:${c}"><p class="whead">${name}<em data-f="${f}" data-range="${range}">${range}</em></p><svg height="${PH+(last?18:0)}" viewBox="0 0 ${W} ${PH+(last?18:0)}" role="img" aria-label="${name}: ${data.real.map(p=>clock(p.h)+' '+say(p[f])).join(', ')}">${g}<path class="hair" d="" /><path class="line" d="${curve(data.line.map(p=>[x(p.h),y(p[f])]))}"/>${data.step>1?data.real.map(p=>`<circle class="dot" cx="${x(p.h)}" cy="${y(p.s[f])}" r="4"/>`).join(''):''}<circle class="dot at" r="5.5" visibility="hidden"/></svg></div>`;
+  }).join('')+rainGraph(data.wet,x,W,hourMarks)+`<p class="wsrc">${data.step>1?'Every 6 hours this far ahead.':'Hourly forecast.'} Source: ${plain(forecast.hours.source||'')}</p></div>`;
+  const n=new Date(),nowH=keyOf(n)===wopen?n.getHours()+n.getMinutes()/60:-1;
+  const svgs=[...box.querySelectorAll('svg')],ems=[...box.querySelectorAll('em')],wetBox=box.querySelector('.wrain');
+  paintHour=px=>{ // px: how far across the graph the finger is; null when lifted
+    const want=px===null?nowH:(px-PL)/(W-PL-6)*24,p=want<0&&px===null?null:data.real.reduce((a,b)=>Math.abs(b.h-want)<Math.abs(a.h-want)?b:a);
+    PANELS.forEach(([f,,,say],i)=>{
+      const at=svgs[i].querySelector('.at');at.setAttribute('visibility',p?'visible':'hidden');
+      svgs[i].querySelector('.hair').setAttribute('d',p?`M${x(p.h)} 2V${PH-2}`:'');
+      if(p){at.setAttribute('cx',x(p.h));at.setAttribute('cy',ys[f](p.s[f]))}
+      ems[i].textContent=px===null||!p?ems[i].dataset.range:`${clock(p.h)}  ${say(p[f])}`;
+    });
+    if(!wetBox)return;
+    const i=px===null?-1:data.wet.findIndex(b=>want>=b.h&&want<b.to),b=data.wet[i],em=wetBox.querySelector('em'); // the bar under the finger
+    wetBox.classList.toggle('reading',!!b);
+    for(const e of wetBox.querySelectorAll('.bar'))e.classList.toggle('on',+e.dataset.i===i);
+    em.textContent=b?`${span(b)}  ${mmText(b.mm)}`:em.dataset.range;
+    wetBox.querySelector('.hair').setAttribute('d',p&&px===null?`M${x(p.h)} 2V${PH-6}`:'');
+  };
+  paintHour(null);
+};
+$('wdays').addEventListener('click',e=>{
+  const row=e.target.closest('.wrow');if(!row)return;
+  const li=row.parentNode,same=wopen===li.dataset.d,was=$('wdays').querySelector('.wopen');
+  if(was){was.classList.remove('wopen');was.querySelector('.wrow').setAttribute('aria-expanded',false)}
+  wopen=same?'':li.dataset.d;paintHour=null;if(same)return;
+  li.classList.add('wopen');row.setAttribute('aria-expanded',true);drawHours();
+  setTimeout(()=>{if(wopen===li.dataset.d)li.scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'})},310);
+});
+{ // slide a finger along the graph to read each hour
+  let id=null;const list=$('wdays'),read=e=>{const s=list.querySelector('.wopen svg[height]');if(s&&paintHour)paintHour(e.clientX-s.getBoundingClientRect().left)};
+  list.addEventListener('pointerdown',e=>{if(!e.target.closest('.wgraph'))return;id=e.pointerId;read(e)});
+  list.addEventListener('pointermove',e=>{if(e.pointerId===id||(e.pointerType==='mouse'&&e.target.closest('.wgraph')))read(e)});
+  const lift=e=>{if(e.pointerId===id||e.pointerType==='mouse'){id=null;paintHour?.(null)}};
+  for(const t of ['pointerup','pointercancel','pointerleave'])list.addEventListener(t,lift);
+}
+addEventListener('resize',()=>{if(wopen)drawHours()});
+const drawWeather=()=>{
+  const now=keyOf(new Date()),whole=v=>Number.isFinite(+v)&&v!==null?Math.round(+v):'–';
+  const days=(forecast?.days||[]).filter(d=>isDate(d?.date)&&d.date>=now).slice(0,5);
+  $('wplace').textContent=days.length?forecast.place||'':'';
+  $('wdays').innerHTML=days.map(d=>{
+    const t=dateOf(d.date),n=Math.round((t-dateOf(now))/864e5),name=n===0?'Today':n===1?'Tomorrow':t.toLocaleDateString('en-ZA',{weekday:'long'});
+    const c=String(d.condition||''),[tone,art]=SKY[skyOf(c)],words=c.replace(/_/g,' ').replace(/^./,x=>x.toUpperCase());
+    return `<li data-d="${d.date}"${d.date===wopen?' class="wopen"':''}><button type="button" class="wrow" aria-expanded="${d.date===wopen}"><svg class="wsky ${tone}" viewBox="0 0 24 24" aria-hidden="true">${art}</svg><div><b>${name}</b><span>${plain(words)}</span></div>
+<div class="wmore"><span role="img" aria-label="Wind up to ${whole(knots(d.wind))} knots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11.5a2.8 2.8 0 1 0-2.7-3.6M3 13.5h15.5a2.8 2.8 0 1 1-2.7 3.6M3 18h7.5"/></svg>${whole(knots(d.wind))} kn</span><span role="img" aria-label="${whole(d.rain)} percent chance of rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c3.6 4.3 5.8 7.2 5.8 10.3a5.8 5.8 0 0 1-11.6 0C6.2 10.7 8.4 7.5 12 3.2z"/></svg>${whole(d.rain)}%</span></div>
+<div class="wtemp"><b aria-label="High ${whole(d.high)} degrees">${whole(d.high)}°</b><span aria-label="Low ${whole(d.low)} degrees">${whole(d.low)}°</span></div></button><div class="wfold"><div></div></div></li>`;
+  }).join('');
+  if(wopen)drawHours();
+  $('wnote').textContent=days.length?'':forecast?'This forecast is out of date.':wfail||(place?'Getting the forecast…':'Choose a place to see its forecast.');
+};
+// The place is chosen by the person and kept on this device
+let place=null,busy=false;
+try{place=JSON.parse(localStorage.getItem('weather-place'));const f=JSON.parse(localStorage.getItem('weather'));if(f&&place&&f.at===place.lat+','+place.lon)forecast=f}catch{}
+const wordOf=c=>c===0?'clear':c===1?'mostly_clear':c===2?'partly_cloudy':c===3?'cloudy':c<50?'fog':c<60?'drizzle':c<70?'rain':c<80?'snow':c<83?'rain_showers':c<90?'snow_showers':'thunderstorms';
+const getWeather=async()=>{
+  $('wchange').hidden=!place;$('wpick').hidden=!!place;
+  if(!place||busy)return;
+  if(forecast&&Date.now()-forecast.got<18e5){drawWeather();return}
+  busy=true;const p=place;
+  try{
+    const u=new URL('https://api.open-meteo.com/v1/forecast');
+    for(const [k,v] of Object.entries({latitude:p.lat,longitude:p.lon,timezone:'auto',forecast_days:7,daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max',hourly:'temperature_2m,wind_speed_10m,precipitation'}))u.searchParams.set(k,v);
+    const a=await fetch(u,{signal:AbortSignal.timeout?.(12000)});if(!a.ok)throw 0;
+    const {daily:d,hourly:h}=await a.json();
+    const f={at:p.lat+','+p.lon,got:Date.now(),place:p.name,
+      days:d.time.map((date,i)=>({date,condition:wordOf(d.weather_code[i]),high:d.temperature_2m_max[i],low:d.temperature_2m_min[i],rain:d.precipitation_probability_max[i],wind:d.wind_gusts_10m_max[i]})),
+      hours:{source:'Open-Meteo.com',time:h.time,temp:h.temperature_2m,wind:h.wind_speed_10m,rain:h.time.map((_,i)=>h.precipitation[i+1]??0)}}; // theirs is the rain of the hour before; ours of the hour after
+    if(p===place){forecast=f;wfail='';try{localStorage.setItem('weather',JSON.stringify(f))}catch{}}
+  }catch{if(p===place)wfail="The forecast can't be reached right now."}
+  busy=false;if(p!==place)return getWeather();
+  drawWeather();
+};
+const setPlace=p=>{place=p;forecast=null;wfail='';wopen='';try{localStorage.setItem('weather-place',JSON.stringify(p))}catch{}$('wfound').textContent='';$('wq').value='';$('wq').blur();drawWeather();getWeather()};
+$('wchange').addEventListener('click',()=>{$('wpick').hidden=!$('wpick').hidden});
+$('wform').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('wq').value.trim(),out=$('wfound');if(q.length<2)return;
+  out.textContent='Searching…';
+  try{
+    const u=new URL('https://geocoding-api.open-meteo.com/v1/search');u.searchParams.set('name',q);u.searchParams.set('count','6');
+    const a=await fetch(u);if(!a.ok)throw 0;const list=(await a.json()).results||[];
+    out.textContent=list.length?'':'No place found with that name.';
+    for(const x of list){
+      const b=document.createElement('button'),s=document.createElement('small');b.type='button';b.textContent=x.name;s.textContent=[x.admin1,x.country].filter(Boolean).join(', ');b.append(s);
+      b.addEventListener('click',()=>setPlace({name:x.name,lat:+x.latitude.toFixed(2),lon:+x.longitude.toFixed(2)}));out.append(b);
+    }
+  }catch{out.textContent="The search can't be reached right now."}
+});
+$('wgps').addEventListener('click',()=>{
+  const out=$('wfound');out.textContent='Finding you…';
+  if(!navigator.geolocation){out.textContent="This device can't share its location.";return}
+  navigator.geolocation.getCurrentPosition(p=>setPlace({name:'My location',lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2)}),()=>{out.textContent='Your location is switched off for this app. Search for your town instead.'},{timeout:12000,maximumAge:6e5});
+});
+getWeather();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)getWeather()});
+
+// Backup: every saved day in one small file
+$('bsave').addEventListener('click',async()=>{
+  const data=new Blob([JSON.stringify({app:'shift-roster',shift,taken,notes},null,1)],{type:'application/json'}),name='shift-backup.json',file=new File([data],name,{type:'application/json'}),n=Object.keys(taken).length;
+  try{
+    if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+    $('bnote').textContent=`Backup made with ${n} saved day${n===1?'':'s'}.`;
+  }catch(e){if(e.name!=='AbortError')$('bnote').textContent="The backup couldn't be made. Please try again."}
+});
+$('bload').addEventListener('click',()=>$('bfile').click());
+$('bfile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(o.app!=='shift-roster')throw 0;
+    const t=clean(o.taken),x=cleanNotes(o.notes);
+    for(const k in t)if(t[k]){taken[k]=t[k];if(x[k])notes[k]=x[k];else delete notes[k]}
+    keep();refresh();
+    const n=Object.keys(t).length;$('bnote').textContent=`${n} day${n===1?'':'s'} restored.`;
+  }catch{$('bnote').textContent="That file isn't a backup from this app."}
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{}); // lets the app open without a connection
+
+const toggle=open=>{
+  if(open){drawWeather();getWeather()}
+  openMenu('');
+  page.classList.toggle('open',open);
+  for(const i of ['cal','year','dock'])$(i).inert=open;
+  menu.setAttribute('aria-expanded',open);menu.setAttribute('aria-label',open?'Close menu':'Open menu');
+};
+menu.addEventListener('click',()=>toggle(!page.classList.contains('open')));
+addEventListener('keydown',e=>{
+  const open=page.classList.contains('open');
+  if(pop.classList.contains('open')){if(e.key==='Escape')closePop();return}
+  if(sharePop.classList.contains('open')){if(e.key==='Escape')closeShare();return}
+  if(day){if(e.key==='Escape')closeDay();return}
+  if(e.key==='Escape'&&menuOpen){const b=menuOpen==='shifts'?shiftBtn:leaveBtn;openMenu('');b.focus();return}
+  if(e.key==='Escape'&&open){toggle(false);menu.focus()}
+  if(!open&&view==='year'&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();slideYear(e.key==='ArrowLeft'?-1:1)}
+  if(open||!pagers[view])return;
+  if(e.key==='ArrowDown'||e.key==='PageDown'){e.preventDefault();pagers[view].go(1)}
+  if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();pagers[view].go(-1)}
+});
+document.addEventListener('visibilitychange',()=>{const p=pagers[view];if(document.hidden)return;if(view==='year')drawYear();if(view==='summary')drawSum();if(p&&!p.busy())p.draw()});
+pagers.cal.draw();
+}
+</script>
+</body></html>
