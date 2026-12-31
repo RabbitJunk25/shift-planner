@@ -1,6 +1,6 @@
 // Keeps a copy of the app so that it opens without a connection. A new version is picked up as soon as there is one.
-const NAME = 'shift-v3';
-const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const NAME = 'shift-v4';
+const FILES = ['./', 'manifest.webmanifest', 'icon-192-3.png', 'icon-512-3.png', 'apple-touch-icon-3.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shift-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
