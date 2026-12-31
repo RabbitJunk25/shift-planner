@@ -4,10 +4,10 @@
 <meta name="description" content="A shift roster calendar for shifts 1 to 4, with leave, overtime, public holidays and weather.">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0070f3">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Shift">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -21,7 +21,7 @@ body{color-scheme:dark;margin:0;display:flex;flex-direction:column;background:va
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-header{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px 20px;background:var(--brand);color:var(--on)}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;margin-top:env(safe-area-inset-top,0px);padding:8px 10px 8px 20px;background:var(--brand);color:var(--on)}
 h1{margin:0;font:600 34px/1.05 Unbounded,Figtree,system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
 #menu{width:48px;height:48px;padding:0;border:0;border-radius:12px;background:none;color:inherit;cursor:pointer;display:grid;place-content:center;gap:5px;-webkit-tap-highlight-color:transparent}
 #menu i{display:block;width:24px;height:3px;border-radius:2px;background:currentColor;transition:transform .3s,opacity .2s}
@@ -29,6 +29,7 @@ h1{margin:0;font:600 34px/1.05 Unbounded,Figtree,system-ui,sans-serif;letter-spa
 #menu[aria-expanded=true] i:nth-child(2){opacity:0}
 #menu[aria-expanded=true] i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
 :focus-visible{outline:3px solid var(--on);outline-offset:-3px}
+body::before{content:"";position:fixed;z-index:5;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#000}
 main{flex:1;position:relative;overflow:hidden}
 </style>
 <header><h1 id="title" aria-live="polite">SHIFT</h1>
@@ -339,7 +340,7 @@ main{flex:1;position:relative;overflow:hidden}
 #note::placeholder{color:#a0a0a6;opacity:1}
 #note:focus{outline:2px solid var(--brand);outline-offset:-1px}
 #popcard.hasnote{height:min(100% - 130px,600px)}
-#popcard.noting{align-self:start;height:auto;margin-top:76px}
+#popcard.noting{align-self:start;height:auto;margin-top:calc(76px + env(safe-area-inset-top,0px))}
 .noting #span,.noting #swipe{display:none}.noting #one{padding-top:0}
 .noting #note{height:132px;overflow-y:auto}
 .noting #hint{margin-top:2px}#popcard:not(.noting) #hint.solo{display:none}
